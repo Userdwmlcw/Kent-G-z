@@ -43,6 +43,12 @@ describe("computePriority", () => {
     expect(r.priority).toBe(Priority.P1);
   });
 
+  it("kış operasyonunda ulaşım etkisi puanı artırır", () => {
+    const none = computePriority(base).score;
+    expect(computePriority({ ...base, mobilityImpact: "SLOWED" }).score).toBe(none + 3);
+    expect(computePriority({ ...base, mobilityImpact: "BLOCKED" }).breakdown.mobility).toBe(10);
+  });
+
   it("puan → öncelik eşikleri", () => {
     expect(priorityFromScore(75)).toBe(Priority.P1);
     expect(priorityFromScore(55)).toBe(Priority.P2);

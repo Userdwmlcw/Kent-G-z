@@ -1,5 +1,5 @@
 import { Prisma } from "../../generated/prisma/client.ts";
-import { AttachmentKind, IssueStatus, NotificationType, UserRole } from "../../generated/prisma/enums.ts";
+import { AttachmentKind, IssueStatus, NotificationType, ResolutionAction, UserRole } from "../../generated/prisma/enums.ts";
 import { PendingEvents } from "../../lib/domain-events.ts";
 import { AppError, forbidden, notFound } from "../../lib/errors.ts";
 import type { Actor, ServiceContext, TransactionClient } from "../../lib/service-context.ts";
@@ -41,6 +41,8 @@ export interface ResolveCommand extends BaseCommand {
   afterPhotos: readonly IncomingFile[];
   /** İsteğe bağlı müdahale öncesi fotoğraflar */
   beforePhotos?: readonly IncomingFile[] | undefined;
+  /** Yapılan müdahaleler (kar küreme, tuzlama...) — kış operasyonu kategorilerinde zorunlu */
+  actions?: readonly ResolutionAction[] | undefined;
 }
 
 export type WorkOrderCommand = AssignCommand | StartCommand | ResolveCommand;
@@ -88,6 +90,7 @@ const issueSelect = {
   title: true,
   latitude: true,
   longitude: true,
+  category: { select: { winterOps: true, nameTr: true } },
 } satisfies Prisma.IssueSelect;
 
 type IssueRow = Prisma.IssueGetPayload<{ select: typeof issueSelect }>;
@@ -368,6 +371,12 @@ async function resolveWorkOrder(ctx: ServiceContext, actor: Actor, command: Reso
   const preview = await ctx.prisma.issue.findUnique({ where: { id: command.issueId }, select: issueSelect });
   if (!preview) throw notFound("Sorun kaydı");
   await assertFieldAccess(ctx.prisma, actor, preview);
+  const actions = [...new Set(command.actions ?? [])];
+  if (preview.category.winterOps && actions.length === 0) {
+    throw new AppError("VALIDATION_ERROR", "Kış operasyonu işlerinde yapılan müdahaleyi (kar küreme, tuzlama vb.) işaretleyin.", {
+      details: [{ field: "actions", issue: "required" }],
+    });
+  }
 
   const now = ctx.now();
   const afterPhotos = await storePhotos(ctx.storage, command.afterPhotos, now);
@@ -397,6 +406,7 @@ async function resolveWorkOrder(ctx: ServiceContext, actor: Actor, command: Reso
         resolvedAt: now,
         resolvedById: actor.id,
         resolutionNote: note,
+        resolutionActions: actions,
         slaBreached,
       });
       if (issue.assignedTeamId) await syncTeamDutyAfterWork(tx, issue.assignedTeamId, "RESOLVED", now);

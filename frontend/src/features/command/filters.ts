@@ -6,6 +6,10 @@ export interface FeedFilters {
   groups: CategoryGroup[];
   query: string;
   onlySlaBreached: boolean;
+  /** Kış operasyonu: kar birikimi, buzlanma, çatı/saçak buzu */
+  winterOnly: boolean;
+  /** Yalnızca kamera / merkez gözlemiyle açılanlar */
+  staffOnly: boolean;
 }
 
 export const DEFAULT_FILTERS: FeedFilters = {
@@ -14,6 +18,8 @@ export const DEFAULT_FILTERS: FeedFilters = {
   groups: [],
   query: "",
   onlySlaBreached: false,
+  winterOnly: false,
+  staffOnly: false,
 };
 
 function normalize(text: string): string {
@@ -29,6 +35,8 @@ export function applyFilters(items: IssueListItem[], f: FeedFilters): IssueListI
       (f.lifecycles.length === 0 || f.lifecycles.includes(i.lifecycle)) &&
       (f.groups.length === 0 || f.groups.includes(i.category.group)) &&
       (!f.onlySlaBreached || (i.slaBreached && i.urgency !== "RESOLVED")) &&
+      (!f.winterOnly || i.category.winterOps) &&
+      (!f.staffOnly || i.originChannel === "CAMERA" || i.originChannel === "STAFF_OBSERVATION") &&
       (q === "" ||
         normalize(i.trackingCode).includes(q) ||
         normalize(i.title).includes(q) ||
@@ -41,5 +49,5 @@ export function toggle<T>(list: T[], value: T): T[] {
 }
 
 export function activeFilterCount(f: FeedFilters): number {
-  return f.urgencies.length + f.lifecycles.length + f.groups.length + (f.query ? 1 : 0) + (f.onlySlaBreached ? 1 : 0);
+  return f.urgencies.length + f.lifecycles.length + f.groups.length + (f.query ? 1 : 0) + (f.onlySlaBreached ? 1 : 0) + (f.winterOnly ? 1 : 0) + (f.staffOnly ? 1 : 0);
 }

@@ -5,7 +5,9 @@ import {
   NotificationType,
   Priority,
   ReportChannel,
+  UserRole,
   type AlertSeverity,
+  type MobilityImpact,
 } from "../../generated/prisma/enums.ts";
 import { PendingEvents } from "../../lib/domain-events.ts";
 import { AppError, notFound } from "../../lib/errors.ts";
@@ -13,7 +15,7 @@ import { cellsCoveringRadius, h3Indexes, isWithinBoundingBox, type LatLng } from
 import type { Actor, ServiceContext, TransactionClient } from "../../lib/service-context.ts";
 import { generateTrackingCode } from "../../lib/tracking-code.ts";
 import { OPEN_STATUSES, RESOLVED_STATUSES } from "../issues/issue-status.ts";
-import { computePriority, isMoreUrgent, type PriorityBreakdown } from "../issues/priority.ts";
+import { computePriority, isMoreUrgent, moreSevereMobility, type PriorityBreakdown } from "../issues/priority.ts";
 import { computeSlaDueDates, DEFAULT_SLA } from "../issues/sla.ts";
 import type { IncomingFile } from "../media/image-processing.ts";
 import { discardPhotos, storePhotos, type StoredPhoto } from "../media/photo-store.ts";
@@ -39,6 +41,10 @@ export interface CreateReportInput {
   /** İstemcinin ürettiği tekil anahtar — ağ kesintisinde çift kaydı önler */
   idempotencyKey?: string | undefined;
   photos?: readonly IncomingFile[] | undefined;
+  /** Kış operasyonu: sorunun ulaşıma etkisi */
+  mobilityImpact?: MobilityImpact | undefined;
+  /** Kameradan raporlandıysa kamera kimliği (personel) */
+  cameraId?: string | undefined;
 }
 
 export type CreateOrMergeOutcome = "CREATED" | "MERGED" | "ALREADY_REPORTED";
@@ -340,13 +346,18 @@ export async function createOrMergeReport(
     }
   }
 
-  // Kötüye kullanım koruması: kullanıcı başına saatlik kota
-  const lastHourCount = await ctx.prisma.report.count({
-    where: { reporterId: actor.id, createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
-  });
-  if (lastHourCount >= ctx.config.REPORTS_PER_USER_PER_HOUR) {
-    throw new AppError("RATE_LIMITED", "Kısa sürede çok fazla bildirim yaptınız. Lütfen daha sonra tekrar deneyin.");
+  // Kötüye kullanım koruması: vatandaş başına saatlik kota (merkez personeli muaf)
+  const isCitizen = actor.role === UserRole.CITIZEN;
+  if (isCitizen) {
+    const lastHourCount = await ctx.prisma.report.count({
+      where: { reporterId: actor.id, createdAt: { gte: new Date(now.getTime() - 3_600_000) } },
+    });
+    if (lastHourCount >= ctx.config.REPORTS_PER_USER_PER_HOUR) {
+      throw new AppError("RATE_LIMITED", "Kısa sürede çok fazla bildirim yaptınız. Lütfen daha sonra tekrar deneyin.");
+    }
   }
+  // Ulaşım etkisi yalnızca kış operasyonu kategorilerinde anlamlıdır
+  const mobilityImpact = category.winterOps ? (input.mobilityImpact ?? null) : null;
 
   // 3) Fotoğraflar (işlem dışında — CPU yoğun) -----------------------------------
   const photos = input.photos && input.photos.length > 0 ? await storePhotos(ctx.storage, input.photos, now) : [];
@@ -407,6 +418,8 @@ export async function createOrMergeReport(
               locationSource: input.locationSource ?? LocationSource.MAP_PICK,
               citizenUrgency,
               channel: input.channel ?? ReportChannel.WEB,
+              mobilityImpact,
+              cameraId: input.cameraId ?? null,
               wasMerged: true,
               mergeDistanceM: round1(nearby.distance_m),
               idempotencyKey: input.idempotencyKey ?? null,
@@ -424,6 +437,7 @@ export async function createOrMergeReport(
             nearCriticalFacility: existing.nearCriticalFacility,
             weatherAlertSeverity: existing.weatherAlert?.severity ?? null,
             recurrenceIndex: existing.recurrenceIndex,
+            mobilityImpact: moreSevereMobility(existing.mobilityImpact, mobilityImpact),
           });
 
           // Puan yalnızca yukarı yönlü güncellenir: operatörün elle yükselttiği öncelik düşürülmez.
@@ -446,6 +460,7 @@ export async function createOrMergeReport(
             data: {
               reportCount: { increment: 1 },
               priorityScore: new Prisma.Decimal(newScore),
+              mobilityImpact: moreSevereMobility(existing.mobilityImpact, mobilityImpact),
               priority: newPriority,
               lastReportedAt: now,
               version: { increment: 1 },
@@ -470,7 +485,7 @@ export async function createOrMergeReport(
             },
           });
 
-          const recipients = await notifyUsers(tx, [actor.id], {
+          const recipients = await notifyUsers(tx, isCitizen ? [actor.id] : [], {
             type: NotificationType.ISSUE_MERGED,
             title: "Bildiriminiz mevcut bir kayda eklendi",
             body: `Bu sorun daha önce bildirilmiş (${updated.trackingCode}). Bildiriminiz kayda eklendi; toplam ${updated.reportCount} bildirim ile önceliği güncellendi.`,
@@ -527,6 +542,7 @@ export async function createOrMergeReport(
           nearCriticalFacility,
           weatherAlertSeverity: alert?.severity ?? null,
           recurrenceIndex,
+          mobilityImpact,
         });
         const due = computeSlaDueDates(now, await slaPolicyFor(tx, category.id, priority.priority));
         const neighbourhood = neighbourhoodId
@@ -553,6 +569,8 @@ export async function createOrMergeReport(
             recurrenceIndex,
             weatherAlertId: alert?.id ?? null,
             nearCriticalFacility,
+            mobilityImpact,
+            originChannel: input.channel ?? ReportChannel.WEB,
             firstReportedAt: now,
             lastReportedAt: now,
             ...due,
@@ -573,6 +591,8 @@ export async function createOrMergeReport(
             locationSource: input.locationSource ?? LocationSource.MAP_PICK,
             citizenUrgency,
             channel: input.channel ?? ReportChannel.WEB,
+            mobilityImpact,
+            cameraId: input.cameraId ?? null,
             wasMerged: false,
             idempotencyKey: input.idempotencyKey ?? null,
             createdAt: now,
@@ -598,7 +618,7 @@ export async function createOrMergeReport(
           },
         });
 
-        const recipients = await notifyUsers(tx, [actor.id], {
+        const recipients = await notifyUsers(tx, isCitizen ? [actor.id] : [], {
           type: NotificationType.ISSUE_CREATED,
           title: "Bildiriminiz alındı",
           body: previousResolved

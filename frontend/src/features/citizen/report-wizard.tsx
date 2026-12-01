@@ -28,9 +28,9 @@ import { ErrorState, Notice } from "@/components/ui/states";
 import { api, errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { decimalText, isInServiceArea, type LatLng } from "@/lib/geo";
-import { CITIZEN_TILES, type CitizenCategoryTile } from "@/lib/issue-style";
+import { CITIZEN_TILES, MOBILITY, MOBILITY_ORDER, type CitizenCategoryTile } from "@/lib/issue-style";
 import { queryKeys, useCategories } from "@/lib/queries";
-import type { CreateReportResult, DuplicateCandidate } from "@/lib/types";
+import type { CreateReportResult, DuplicateCandidate, MobilityImpact } from "@/lib/types";
 import { InlineAuth } from "./inline-auth";
 
 const TILE_ICON: Record<CitizenCategoryTile["icon"], LucideIcon> = {
@@ -92,6 +92,7 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
   const [urgency, setUrgency] = useState<Urgency>("2");
   const [photos, setPhotos] = useState<File[]>([]);
   const [anonymous, setAnonymous] = useState(false);
+  const [mobility, setMobility] = useState<MobilityImpact | null>(null);
   /** Aynı taslağın tekrar gönderiminde aynı anahtar kullanılır (çift kayıt önlenir); ilk gönderimde üretilir */
   const draftKey = useRef<string | null>(null);
   const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
@@ -102,7 +103,10 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
 
   const tile = CITIZEN_TILES.find((t) => t.key === tileKey) ?? null;
   const subcategories = useMemo(
-    () => (categories.data ?? []).filter((c) => tile && tile.groups.includes(c.group)),
+    () =>
+      (categories.data ?? [])
+        .filter((c) => tile && tile.groups.includes(c.group))
+        .sort((a, b) => Number(b.winterOps) - Number(a.winterOps) || a.nameTr.localeCompare(b.nameTr, "tr")),
     [categories.data, tile],
   );
   const selectedCategory = categories.data?.find((c) => c.id === categoryId) ?? null;
@@ -158,6 +162,7 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
     if (accuracy !== null && source === "GPS") form.set("locationAccuracyM", String(accuracy));
     form.set("citizenUrgency", urgency);
     form.set("isAnonymous", String(anonymous));
+    if (mobility && selectedCategory?.winterOps) form.set("mobilityImpact", mobility);
     form.set("channel", window.matchMedia("(max-width: 640px)").matches ? "PWA" : "WEB");
     if (description.trim().length >= 3) form.set("description", description.trim());
     photos.forEach((f) => form.append("photos", f, f.name));
@@ -183,6 +188,7 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
     setUrgency("2");
     setPhotos([]);
     setAnonymous(false);
+    setMobility(null);
     setDuplicates([]);
     setResult(null);
     setSubmitError(null);
@@ -435,6 +441,29 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
               placeholder="Örn. Okul girişindeki çukur derinleşti, araçlar zarar görüyor."
             />
           </div>
+
+          {selectedCategory?.winterOps && (
+            <div>
+              <Label hint="kar ve buz işlerinde öncelik belirler">Ulaşıma etkisi</Label>
+              <div className="grid grid-cols-2 gap-2" role="radiogroup" aria-label="Ulaşıma etkisi">
+                {MOBILITY_ORDER.map((m) => (
+                  <button
+                    key={m}
+                    type="button"
+                    role="radio"
+                    aria-checked={mobility === m}
+                    onClick={() => setMobility(mobility === m ? null : m)}
+                    className={cn(
+                      "rounded-lg border px-3 py-2 text-left text-sm font-medium transition",
+                      mobility === m ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-fg-2 hover:border-border-strong",
+                    )}
+                  >
+                    {MOBILITY[m].label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
 
           <div>
             <Label>Ne kadar acil?</Label>

@@ -74,6 +74,54 @@ enum ReportChannel {
   WEB
   PWA
   OPERATOR_PHONE
+  CAMERA // merkezdeki personelin kent kamerasından tespit ettiği sorun
+  STAFF_OBSERVATION // personelin doğrudan gözlemi / önleyici görev
+}
+
+/// Kış koşullarında sorunun ulaşıma etkisi (öncelik puanını artırır)
+enum MobilityImpact {
+  SLOWED // ulaşım yavaşladı
+  PEDESTRIAN_DIFFICULT // yaya geçişi zor / tehlikeli
+  VEHICLE_DIFFICULT // araç geçişi zor
+  BLOCKED // yol / geçiş kapandı
+}
+
+/// Saha ekibinin işi kapatırken işaretlediği müdahaleler
+enum ResolutionAction {
+  SNOW_PLOWING // kar küreme
+  SALTING // tuzlama
+  GRITTING // kum / mıcır serpme
+  SNOW_HAULING // kar yükleme / taşıma
+  ICICLE_REMOVAL // saçak buzu kırma
+  ROOF_SNOW_REMOVAL // çatıdan kar / buz kütlesi indirme
+  SAFETY_CORDON // güvenlik şeridi çekildi
+  DRAIN_CLEARING // yağmur suyu ızgarası açıldı
+}
+
+enum CameraStreamType {
+  HLS
+  MJPEG
+  SNAPSHOT
+  SIMULATED // demo: gerçek yayın yokken tarayıcıda üretilen görüntü
+}
+
+enum CameraStatus {
+  ONLINE
+  OFFLINE
+  MAINTENANCE
+}
+
+/// Kamera başındaki personelin anlık değerlendirmesi
+enum CameraCondition {
+  CLEAR
+  SNOW_LIGHT
+  SNOW_HEAVY
+  ICE
+  ROOF_ICE
+  FLOOD
+  TRAFFIC_JAM
+  ACCIDENT
+  OTHER
 }
 
 enum AttachmentKind {
@@ -149,19 +197,20 @@ model User {
   updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
   deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
 
-  department      Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
-  teamMemberships TeamMember[]
-  reports         Report[]
-  supports        IssueSupport[]
-  attachments     Attachment[]
-  statusChanges   IssueStatusHistory[]
-  assignmentsMade Assignment[]         @relation("AssignedBy")
-  comments        Comment[]
-  feedbacks       CitizenFeedback[]
-  notifications   Notification[]
-  auditLogs       AuditLog[]
-  refreshTokens   RefreshToken[]
-  resolvedIssues  Issue[]              @relation("ResolvedBy")
+  department         Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamMemberships    TeamMember[]
+  reports            Report[]
+  supports           IssueSupport[]
+  attachments        Attachment[]
+  statusChanges      IssueStatusHistory[]
+  assignmentsMade    Assignment[]         @relation("AssignedBy")
+  comments           Comment[]
+  feedbacks          CitizenFeedback[]
+  notifications      Notification[]
+  auditLogs          AuditLog[]
+  refreshTokens      RefreshToken[]
+  resolvedIssues     Issue[]              @relation("ResolvedBy")
+  cameraObservations CameraObservation[]
 
   @@index([role])
   @@index([departmentId])
@@ -201,6 +250,7 @@ model Department {
   teams      Team[]
   categories Category[]
   issues     Issue[]
+  cameras    Camera[]
 
   @@map("departments")
 }
@@ -288,6 +338,7 @@ model Neighbourhood {
   issues          Issue[]
   recurringSpots  RecurringHotspot[]
   weatherReadings WeatherObservation[]
+  cameras         Camera[]
 
   @@unique([districtId, name])
   @@map("neighbourhoods")
@@ -328,6 +379,8 @@ model Category {
   /// Tekilleştirme bu kategoride aktif mi
   mergeEnabled        Boolean       @default(true) @map("merge_enabled")
   isWeatherSensitive  Boolean       @default(false) @map("is_weather_sensitive")
+  /// Kış operasyonu kategorisi: ulaşım etkisi sorulur, kapatırken müdahale işaretlenmesi zorunludur
+  winterOps           Boolean       @default(false) @map("winter_ops")
   isActive            Boolean       @default(true) @map("is_active")
   createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
   updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
@@ -391,6 +444,10 @@ model Issue {
   weatherAlertId       String?                                @map("weather_alert_id") @db.Uuid
   nearCriticalFacility Boolean                                @default(false) @map("near_critical_facility")
   resolutionNote       String?                                @map("resolution_note")
+  resolutionActions    ResolutionAction[]                     @default([]) @map("resolution_actions")
+  mobilityImpact       MobilityImpact?                        @map("mobility_impact")
+  /// Kaydı ilk açan kanal (vatandaş / kamera / personel)
+  originChannel        ReportChannel                          @default(WEB) @map("origin_channel")
   resolvedById         String?                                @map("resolved_by_id") @db.Uuid
   firstReportedAt      DateTime                               @default(now()) @map("first_reported_at") @db.Timestamptz(3)
   lastReportedAt       DateTime                               @default(now()) @map("last_reported_at") @db.Timestamptz(3)
@@ -437,28 +494,32 @@ model Issue {
 }
 
 model Report {
-  id                String         @id @default(uuid(7)) @db.Uuid
-  issueId           String         @map("issue_id") @db.Uuid
-  reporterId        String         @map("reporter_id") @db.Uuid
-  isAnonymous       Boolean        @default(false) @map("is_anonymous")
-  categoryId        String         @map("category_id") @db.Uuid
+  id                String          @id @default(uuid(7)) @db.Uuid
+  issueId           String          @map("issue_id") @db.Uuid
+  reporterId        String          @map("reporter_id") @db.Uuid
+  isAnonymous       Boolean         @default(false) @map("is_anonymous")
+  categoryId        String          @map("category_id") @db.Uuid
   description       String?
   latitude          Float
   longitude         Float
-  locationAccuracyM Float?         @map("location_accuracy_m") @db.Real
-  locationSource    LocationSource @default(MAP_PICK) @map("location_source")
-  citizenUrgency    Int            @default(2) @map("citizen_urgency") @db.SmallInt
-  channel           ReportChannel  @default(WEB)
+  locationAccuracyM Float?          @map("location_accuracy_m") @db.Real
+  locationSource    LocationSource  @default(MAP_PICK) @map("location_source")
+  citizenUrgency    Int             @default(2) @map("citizen_urgency") @db.SmallInt
+  channel           ReportChannel   @default(WEB)
+  mobilityImpact    MobilityImpact? @map("mobility_impact")
+  /// Kameradan raporlandıysa kamera
+  cameraId          String?         @map("camera_id") @db.Uuid
   /// Bu bildirim mevcut bir sorunla birleştirildi mi
-  wasMerged         Boolean        @default(false) @map("was_merged")
+  wasMerged         Boolean         @default(false) @map("was_merged")
   /// Birleştirildiyse mevcut soruna olan mesafe (metre)
-  mergeDistanceM    Float?         @map("merge_distance_m") @db.Real
-  idempotencyKey    String?        @map("idempotency_key") @db.VarChar(64)
-  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  mergeDistanceM    Float?          @map("merge_distance_m") @db.Real
+  idempotencyKey    String?         @map("idempotency_key") @db.VarChar(64)
+  createdAt         DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
 
   issue       Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
   reporter    User         @relation(fields: [reporterId], references: [id], onDelete: Restrict)
   category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  camera      Camera?      @relation(fields: [cameraId], references: [id], onDelete: SetNull)
   attachments Attachment[]
 
   @@unique([reporterId, idempotencyKey])
@@ -677,4 +738,58 @@ model AuditLog {
   @@index([entityType, entityId])
   @@index([actorId, createdAt])
   @@map("audit_logs")
+}
+
+// ─────────────────────────────────────────────────────────────
+// KENT KAMERALARI
+// ─────────────────────────────────────────────────────────────
+
+/// Belediye / ilgili kurumların kent geneli izleme kameraları
+model Camera {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  code              String           @unique @db.VarChar(32)
+  name              String           @db.VarChar(160)
+  latitude          Float
+  longitude         Float
+  /// Kameranın baktığı yön (derece, kuzey = 0)
+  headingDeg        Int?             @map("heading_deg") @db.SmallInt
+  neighbourhoodId   String?          @map("neighbourhood_id") @db.Uuid
+  /// Kamerayı işleten birim (Ulaşım, Fen İşleri, Afet...)
+  departmentId      String?          @map("department_id") @db.Uuid
+  streamType        CameraStreamType @default(SNAPSHOT) @map("stream_type")
+  /// HLS (.m3u8), MJPEG veya anlık görüntü adresi
+  streamUrl         String?          @map("stream_url") @db.VarChar(500)
+  /// SIMULATED türünde demo sahnesi (ör. "snow_heavy", "clear_traffic")
+  simulationProfile String?          @map("simulation_profile") @db.VarChar(32)
+  status            CameraStatus     @default(ONLINE)
+  isActive          Boolean          @default(true) @map("is_active")
+  lastCondition     CameraCondition  @default(CLEAR) @map("last_condition")
+  lastConditionAt   DateTime?        @map("last_condition_at") @db.Timestamptz(3)
+  createdAt         DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt         DateTime         @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  neighbourhood Neighbourhood?      @relation(fields: [neighbourhoodId], references: [id], onDelete: SetNull)
+  department    Department?         @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  observations  CameraObservation[]
+  reports       Report[]
+
+  @@map("cameras")
+}
+
+/// Kamera başındaki personelin gözlem kaydı — zaman içindeki değişkenliği izlemek için
+model CameraObservation {
+  id         String          @id @default(uuid(7)) @db.Uuid
+  cameraId   String          @map("camera_id") @db.Uuid
+  observerId String          @map("observer_id") @db.Uuid
+  condition  CameraCondition
+  note       String?         @db.VarChar(500)
+  /// Bu gözlemden açılan / ilişkilendirilen sorun
+  issueId    String?         @map("issue_id") @db.Uuid
+  createdAt  DateTime        @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  camera   Camera @relation(fields: [cameraId], references: [id], onDelete: Cascade)
+  observer User   @relation(fields: [observerId], references: [id], onDelete: Restrict)
+
+  @@index([cameraId, createdAt])
+  @@map("camera_observations")
 }

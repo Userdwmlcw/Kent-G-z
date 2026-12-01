@@ -24,6 +24,7 @@ export const DEPARTMENTS: DepartmentSeed[] = [
   { code: "ULASIM", name: "Ulaşım Dairesi Başkanlığı", email: "ulasim@kentgoz.test" },
   { code: "PARK", name: "Park ve Bahçeler Dairesi Başkanlığı", email: "park@kentgoz.test" },
   { code: "AFET", name: "Karla Mücadele ve Afet Koordinasyon Merkezi", email: "afet@kentgoz.test" },
+  { code: "ITFAIYE", name: "İtfaiye Daire Başkanlığı", email: "itfaiye@kentgoz.test" },
 ];
 
 export interface DistrictSeed {
@@ -92,6 +93,8 @@ export interface CategorySeed {
   baseWeight: number;
   dedupRadiusM: number;
   isWeatherSensitive: boolean;
+  /** Kış operasyonu: ulaşım etkisi sorulur, kapatırken müdahale (küreme/tuzlama…) işaretlenir */
+  winterOps?: boolean;
   icon: string;
   color: string;
 }
@@ -118,9 +121,11 @@ export const CATEGORIES: CategorySeed[] = [
   { code: "PARK.PLAYGROUND", group: "PARKS", nameTr: "Hasarlı oyun grubu", nameEn: "Damaged playground", department: "PARK", baseWeight: 4, dedupRadiusM: 50, isWeatherSensitive: false, icon: "trees", color: "#16A34A" },
   // Meteorolojik olaylar
   { code: "WEATHER.FLOOD", group: "WEATHER", nameTr: "Su baskını / göllenme", nameEn: "Flooding", department: "AFET", baseWeight: 9, dedupRadiusM: 75, isWeatherSensitive: true, icon: "cloud-rain", color: "#2563EB" },
-  { code: "WEATHER.ICE", group: "WEATHER", nameTr: "Buzlanma (yol / kaldırım)", nameEn: "Icy road or pavement", department: "AFET", baseWeight: 7, dedupRadiusM: 75, isWeatherSensitive: true, icon: "snowflake", color: "#0EA5E9" },
-  { code: "WEATHER.SNOW_BLOCKED", group: "WEATHER", nameTr: "Kar nedeniyle kapanan yol", nameEn: "Road blocked by snow", department: "AFET", baseWeight: 8, dedupRadiusM: 100, isWeatherSensitive: true, icon: "cloud-snow", color: "#38BDF8" },
-  { code: "WEATHER.ICICLE", group: "WEATHER", nameTr: "Tehlikeli saçak buzu", nameEn: "Dangerous icicles", department: "AFET", baseWeight: 8, dedupRadiusM: 30, isWeatherSensitive: true, icon: "triangle-alert", color: "#0284C7" },
+  { code: "WEATHER.SNOW_ACCUMULATION", group: "WEATHER", nameTr: "Yoğun kar birikimi", nameEn: "Heavy snow accumulation", department: "AFET", baseWeight: 8, dedupRadiusM: 100, isWeatherSensitive: true, winterOps: true, icon: "cloud-snow", color: "#60A5FA" },
+  { code: "WEATHER.ICE", group: "WEATHER", nameTr: "Buzlanma — tuzlama gerekli (yol / kaldırım)", nameEn: "Icy road or pavement", department: "AFET", baseWeight: 7, dedupRadiusM: 75, isWeatherSensitive: true, winterOps: true, icon: "snowflake", color: "#0EA5E9" },
+  { code: "WEATHER.SNOW_BLOCKED", group: "WEATHER", nameTr: "Kar nedeniyle kapanan yol", nameEn: "Road blocked by snow", department: "AFET", baseWeight: 9, dedupRadiusM: 100, isWeatherSensitive: true, winterOps: true, icon: "cloud-snow", color: "#38BDF8" },
+  { code: "WEATHER.ROOF_ICE", group: "WEATHER", nameTr: "Çatıda kar / buz kütlesi (düşme tehlikesi)", nameEn: "Snow or ice mass on roof", department: "ITFAIYE", baseWeight: 9, dedupRadiusM: 30, isWeatherSensitive: true, winterOps: true, icon: "home", color: "#7C3AED" },
+  { code: "WEATHER.ICICLE", group: "WEATHER", nameTr: "Tehlikeli saçak buzu", nameEn: "Dangerous icicles", department: "ITFAIYE", baseWeight: 8, dedupRadiusM: 30, isWeatherSensitive: true, winterOps: true, icon: "triangle-alert", color: "#0284C7" },
   { code: "WEATHER.TREE_FALL", group: "WEATHER", nameTr: "Devrilen ağaç / dal", nameEn: "Fallen tree", department: "PARK", baseWeight: 7, dedupRadiusM: 50, isWeatherSensitive: true, icon: "tree-pine", color: "#166534" },
 ];
 
@@ -148,6 +153,8 @@ export const TEAMS: TeamSeed[] = [
   { department: "PARK", name: "Ağaç Bakım Ekibi", district: null, vehicleCode: "25 PRK 601" },
   { department: "AFET", name: "Karla Mücadele Ekibi 1", district: "YAKUTIYE", vehicleCode: "25 AFT 701" },
   { department: "AFET", name: "Karla Mücadele Ekibi 2", district: "PALANDOKEN", vehicleCode: "25 AFT 702" },
+  { department: "AFET", name: "Tuzlama Ekibi", district: null, vehicleCode: "25 AFT 710" },
+  { department: "ITFAIYE", name: "İtfaiye Çatı ve Saçak Ekibi", district: null, vehicleCode: "25 ITF 120" },
 ];
 
 /**
@@ -169,6 +176,8 @@ export interface ScenarioSeed {
   reportsPerIssue: [number, number];
   /** Zincirin son olayı hâlâ açık (komuta ekranında "tekrar eden" iş olarak görünür) */
   lastOpen?: boolean;
+  /** Son N gün içindeki olaylar açık kalır (demo anında sürmekte olan kış operasyonu) */
+  openWithinDays?: number;
 }
 
 export const SCENARIOS: ScenarioSeed[] = [
@@ -239,6 +248,7 @@ export const SCENARIOS: ScenarioSeed[] = [
     delayFactor: 1.4,
     chain: false,
     reportsPerIssue: [1, 6],
+    openWithinDays: 1,
   },
   {
     key: "kale-icicles",
@@ -250,6 +260,31 @@ export const SCENARIOS: ScenarioSeed[] = [
     delayFactor: 1.0,
     chain: false,
     reportsPerIssue: [1, 4],
+    openWithinDays: 1,
+  },
+  {
+    key: "palandoken-snow",
+    label: "Palandöken yolu — yoğun kar birikimi, araç geçişi zorlaşıyor",
+    category: "WEATHER.SNOW_ACCUMULATION",
+    center: { latitude: 39.8705, longitude: 41.2785 },
+    spreadM: 350,
+    daysAgo: [6, 4, 3, 2, 1, 0],
+    delayFactor: 1.3,
+    chain: false,
+    reportsPerIssue: [2, 7],
+    openWithinDays: 1,
+  },
+  {
+    key: "carsi-roof-ice",
+    label: "Çarşı / Taşmağazalar — eski binaların çatısında kar ve buz kütlesi",
+    category: "WEATHER.ROOF_ICE",
+    center: { latitude: 39.905, longitude: 41.2785 },
+    spreadM: 140,
+    daysAgo: [5, 3, 2, 1, 0],
+    delayFactor: 1.0,
+    chain: false,
+    reportsPerIssue: [1, 4],
+    openWithinDays: 1,
   },
   {
     key: "kampus-sidewalk",
@@ -300,6 +335,7 @@ export const DEPOTS: Record<string, { latitude: number; longitude: number }> = {
   ULASIM: { latitude: 39.927, longitude: 41.247 },
   PARK: { latitude: 39.899, longitude: 41.23 },
   AFET: { latitude: 39.938, longitude: 41.26 },
+  ITFAIYE: { latitude: 39.9135, longitude: 41.2655 },
 };
 
 /**
@@ -314,4 +350,36 @@ export const FIELD_POSITIONS: Record<string, { status: "AVAILABLE" | "ON_TASK"; 
   "Aydınlatma Bakım Ekibi": { status: "AVAILABLE", latitude: 39.915, longitude: 41.235 },
   "Karla Mücadele Ekibi 1": { status: "AVAILABLE", latitude: 39.908, longitude: 41.273 },
   "Karla Mücadele Ekibi 2": { status: "ON_TASK", latitude: 39.886, longitude: 41.27 },
+  "Tuzlama Ekibi": { status: "AVAILABLE", latitude: 39.893, longitude: 41.258 },
+  "İtfaiye Çatı ve Saçak Ekibi": { status: "AVAILABLE", latitude: 39.909, longitude: 41.276 },
 };
+
+/**
+ * Kent izleme kameraları (yaklaşık konumlar). Demo için yayın türü SIMULATED: tarayıcı,
+ * `simulationProfile` sahnesine göre canlı görüntü üretir. Gerçek kurulumda streamType
+ * HLS / MJPEG / SNAPSHOT ve streamUrl belediyenin kamera sunucusunu gösterir.
+ */
+export interface CameraSeed {
+  code: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  headingDeg: number;
+  department: string;
+  profile: "clear" | "clear_traffic" | "snow_light" | "snow_heavy" | "ice" | "roof_ice";
+}
+
+export const CAMERAS: CameraSeed[] = [
+  { code: "KAM-01", name: "Cumhuriyet Cd. · Yakutiye Medresesi", latitude: 39.9058, longitude: 41.2742, headingDeg: 90, department: "ULASIM", profile: "clear_traffic" },
+  { code: "KAM-02", name: "Gar Kavşağı Altgeçidi", latitude: 39.9188, longitude: 41.2699, headingDeg: 180, department: "ULASIM", profile: "snow_light" },
+  { code: "KAM-03", name: "Kale Çevresi · Tebriz Kapı", latitude: 39.9075, longitude: 41.2712, headingDeg: 45, department: "AFET", profile: "roof_ice" },
+  { code: "KAM-04", name: "Kayakyolu Caddesi", latitude: 39.8852, longitude: 41.2722, headingDeg: 170, department: "AFET", profile: "snow_heavy" },
+  { code: "KAM-05", name: "Palandöken Yolu · Ejder Kavşağı", latitude: 39.8705, longitude: 41.2785, headingDeg: 160, department: "AFET", profile: "snow_heavy" },
+  { code: "KAM-06", name: "Dadaşkent Girişi", latitude: 39.919, longitude: 41.229, headingDeg: 270, department: "ULASIM", profile: "snow_light" },
+  { code: "KAM-07", name: "Atatürk Üniversitesi Kavşağı", latitude: 39.901, longitude: 41.245, headingDeg: 300, department: "ULASIM", profile: "clear" },
+  { code: "KAM-08", name: "Yenişehir Bulvarı", latitude: 39.892, longitude: 41.25, headingDeg: 0, department: "AFET", profile: "ice" },
+  { code: "KAM-09", name: "Şehirlerarası Otobüs Terminali", latitude: 39.9325, longitude: 41.2425, headingDeg: 120, department: "ULASIM", profile: "clear_traffic" },
+  { code: "KAM-10", name: "Havalimanı Yolu · Ilıca Kavşağı", latitude: 39.944, longitude: 41.15, headingDeg: 250, department: "ULASIM", profile: "snow_light" },
+  { code: "KAM-11", name: "Taşmağazalar · Çarşı", latitude: 39.9046, longitude: 41.2795, headingDeg: 210, department: "AFET", profile: "roof_ice" },
+  { code: "KAM-12", name: "Abdurrahman Gazi Türbesi Yolu", latitude: 39.896, longitude: 41.286, headingDeg: 90, department: "ULASIM", profile: "clear" },
+];

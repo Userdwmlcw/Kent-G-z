@@ -32,7 +32,7 @@ beforeEach(async () => {
 });
 
 describe("saha öncelikli yönlendirme", () => {
-  it("sahadaki yakın ekibi merkezdeki ekibin önüne koyar ve tasarrufu hesaplar", async () => {
+  it("sahadaki yakın ekibi merkezdeki ekibin önüne koyar", async () => {
     await updateFieldLocation(env.ctx, fx.agent, { ...destinationPoint(BASE_POINT, 90, 600), accuracyM: 10 });
     const created = await createOrMergeReport(env.ctx, must(fx.citizens[0]), { categoryId: fx.potholeCategoryId, ...BASE_POINT });
 
@@ -42,8 +42,7 @@ describe("saha öncelikli yönlendirme", () => {
     expect(first?.recommended).toBe(true);
     expect(first?.source).toBe("FIELD");
     expect(first?.distanceKm).toBeCloseTo(0.6 * env.ctx.config.DISPATCH_ROAD_FACTOR, 1);
-    expect(first?.savings?.km).toBeGreaterThan(4);
-    expect(first?.savings?.costTry).toBeGreaterThan(0);
+    expect(first).not.toHaveProperty("savings");
     expect(second?.team.id).toBe(secondTeamId);
     expect(second?.source).toBe("BASE");
   });

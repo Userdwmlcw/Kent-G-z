@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { LocationSource, ReportChannel } from "../../generated/prisma/enums.ts";
+import { LocationSource, MobilityImpact } from "../../generated/prisma/enums.ts";
 import { ok } from "../../lib/api-response.ts";
 import { AppError } from "../../lib/errors.ts";
 import { readMultipart } from "../../lib/multipart.ts";
@@ -25,7 +25,9 @@ export const createReportSchema = z.object({
   locationSource: z.enum(LocationSource).optional(),
   citizenUrgency: z.coerce.number().int().min(1).max(3).optional(),
   isAnonymous: boolish.optional(),
-  channel: z.enum(ReportChannel).optional(),
+  /** Vatandaş kanalları — CAMERA / STAFF_OBSERVATION yalnızca /operations/reports üzerinden */
+  channel: z.enum(["WEB", "PWA"]).optional(),
+  mobilityImpact: z.enum(MobilityImpact).optional(),
 });
 
 const idempotencyHeader = z

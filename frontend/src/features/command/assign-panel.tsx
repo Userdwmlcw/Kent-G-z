@@ -5,12 +5,10 @@ import {
   CloudLightning,
   Hospital,
   History,
-  Leaf,
   MapPinned,
   RotateCcw,
   Truck,
   Users,
-  Warehouse,
   X,
 } from "lucide-react";
 import { useState } from "react";
@@ -25,11 +23,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState, Notice } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api";
-import { formatDateTime, formatKm, formatTry, relativeTime, slaText } from "@/lib/format";
-import { DUTY } from "@/lib/issue-style";
+import { formatDateTime, relativeTime, slaText } from "@/lib/format";
+import { ACTIONS, CHANNEL } from "@/lib/issue-style";
 import { useAssignTeam, useIssue, useTeamSuggestions } from "@/lib/queries";
-import type { IssueDetail, TeamSuggestion } from "@/lib/types";
-import { LifecycleBadge, UrgencyBadge } from "./issue-badges";
+import type { IssueDetail } from "@/lib/types";
+import { LifecycleBadge, MobilityBadge, OriginBadge, UrgencyBadge } from "./issue-badges";
+import { SuggestionCard } from "./team-suggestion-card";
 
 function PanelSkeleton() {
   return (
@@ -53,48 +52,6 @@ function Meta({ label, value, tone }: { label: string; value: React.ReactNode; t
       <p className="text-[11px] text-muted">{label}</p>
       <p className={cn("mt-0.5 text-sm font-semibold text-fg tabular", tone === "danger" && "text-critical")}>{value}</p>
     </div>
-  );
-}
-
-function SuggestionCard({ s, checked, onPick }: { s: TeamSuggestion; checked: boolean; onPick: () => void }) {
-  return (
-    <label
-      className={cn(
-        "block cursor-pointer rounded-xl border p-3 transition",
-        checked ? "border-accent bg-accent-soft" : "border-border bg-surface hover:border-border-strong",
-      )}
-    >
-      <div className="flex items-start gap-3">
-        <input type="radio" name="team" className="mt-1 size-4 accent-[var(--accent)]" checked={checked} onChange={onPick} />
-        <div className="min-w-0 flex-1">
-          <div className="flex flex-wrap items-center gap-1.5">
-            <span className="font-semibold text-fg">{s.team.name}</span>
-            {s.recommended && <Badge color="var(--resolved)" solid>Önerilen</Badge>}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted">
-            <span className="inline-flex items-center gap-1" style={{ color: DUTY[s.dutyStatus].cssVar }}>
-              {s.source === "FIELD" ? <Truck className="size-3.5" /> : <Warehouse className="size-3.5" />}
-              {s.source === "FIELD" ? DUTY[s.dutyStatus].label : "Merkezden çıkış"}
-            </span>
-            {s.distanceKm !== null && (
-              <span className="font-medium text-fg-2 tabular">
-                {formatKm(s.distanceKm)} · ~{s.etaMinutes} dk
-              </span>
-            )}
-            <span>· {s.openTaskCount} açık iş</span>
-          </div>
-          {s.savings && (
-            <p className="mt-1.5 inline-flex items-center gap-1 rounded-md bg-[color-mix(in_oklab,var(--resolved)_12%,transparent)] px-2 py-1 text-xs font-medium text-resolved">
-              <Leaf className="size-3.5" />
-              Merkeze göre {formatKm(s.savings.km)} · {s.savings.minutes} dk · {formatTry(s.savings.costTry)} tasarruf
-            </p>
-          )}
-          {s.location?.ageMinutes !== null && s.location?.ageMinutes !== undefined && s.isInField && (
-            <p className="mt-1 text-[11px] text-muted">Konum {s.location.ageMinutes} dk önce güncellendi</p>
-          )}
-        </div>
-      </div>
-    </label>
   );
 }
 
@@ -134,7 +91,7 @@ function AssignSection({ issue }: { issue: IssueDetail }) {
           <Truck className="size-4 text-accent" /> Ekip Ata
         </h3>
         {suggestions.data && (
-          <span className="text-[11px] text-muted">Sahadaki ekipler önce · {suggestions.data.assumptions.avgSpeedKmh} km/sa varsayımı</span>
+          <span className="text-[11px] text-muted">Sahadaki yakın ekipler önce</span>
         )}
       </div>
       {issue.assignedTeam && (
@@ -206,6 +163,8 @@ export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: ()
                 <UrgencyBadge urgency={issue.urgency} />
                 <LifecycleBadge lifecycle={issue.lifecycle} recurrenceIndex={issue.recurrenceIndex} />
                 <Badge>{issue.statusLabel}</Badge>
+                {issue.mobilityImpact && <MobilityBadge impact={issue.mobilityImpact} />}
+                <OriginBadge channel={issue.originChannel} />
                 {issue.nearCriticalFacility && (
                   <Badge color="var(--critical)">
                     <Hospital className="size-3" /> Kritik tesis yakını
@@ -241,7 +200,15 @@ export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: ()
                     <figure key={a.id} className="relative overflow-hidden rounded-lg">
                       <AuthImage src={a.url} alt={`${a.kind} fotoğrafı`} className="aspect-square w-full" />
                       <figcaption className="absolute bottom-1 left-1 rounded bg-black/60 px-1 text-[10px] font-semibold text-white">
-                        {a.kind === "AFTER" ? "Sonrası" : a.kind === "BEFORE" ? "Öncesi" : "Vatandaş"}
+                        {a.kind === "AFTER"
+                          ? "Sonrası"
+                          : a.kind === "BEFORE"
+                            ? "Öncesi"
+                            : a.source === "CAMERA"
+                              ? "Kamera"
+                              : a.source && CHANNEL[a.source].staff
+                                ? "Merkez"
+                                : "Vatandaş"}
                       </figcaption>
                     </figure>
                   ))}
@@ -259,6 +226,7 @@ export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: ()
                     .map((r) => (
                       <li key={r.id} className="rounded-lg bg-surface-2 p-2.5 text-sm text-fg-2">
                         “{r.description}”
+                        {r.camera && <span className="mt-1 block text-[11px] font-medium text-accent">📹 {r.camera.code} · {r.camera.name}</span>}
                         <span className="mt-1 block text-[11px] text-muted">{relativeTime(r.createdAt)}</span>
                       </li>
                     ))}
@@ -292,6 +260,15 @@ export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: ()
                   <CheckCircle2 className="size-4" /> Çözüldü {issue.resolvedAt && `· ${formatDateTime(issue.resolvedAt)}`}
                 </h3>
                 {issue.resolutionNote && <p className="mt-1 text-sm text-fg-2">{issue.resolutionNote}</p>}
+                {issue.resolutionActions.length > 0 && (
+                  <div className="mt-2 flex flex-wrap gap-1">
+                    {issue.resolutionActions.map((a) => (
+                      <Badge key={a} color="var(--resolved)">
+                        {ACTIONS[a]}
+                      </Badge>
+                    ))}
+                  </div>
+                )}
                 {issue.assignedTeam && <p className="mt-1 text-xs text-muted">Ekip: {issue.assignedTeam.name}</p>}
               </section>
             ) : (

@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, X } from "lucide-react";
+import { CheckCircle2, Snowflake, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
@@ -8,8 +8,10 @@ import { Label, Textarea } from "@/components/ui/input";
 import { Notice } from "@/components/ui/states";
 import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api";
+import { ACTIONS, actionsForCategory } from "@/lib/issue-style";
 import { useResolveTask } from "@/lib/queries";
-import type { FieldTask } from "@/lib/types";
+import type { FieldTask, ResolutionAction } from "@/lib/types";
+import { cn } from "@/components/ui/cn";
 
 /** "Onarım Tamamlandı" alt sayfası: sonrası fotoğrafı (zorunlu) + not */
 export function ResolveSheet({ task, onClose }: { task: FieldTask; onClose: () => void }) {
@@ -18,6 +20,9 @@ export function ResolveSheet({ task, onClose }: { task: FieldTask; onClose: () =
   const [after, setAfter] = useState<File[]>([]);
   const [before, setBefore] = useState<File[]>([]);
   const [note, setNote] = useState("");
+  const [actions, setActions] = useState<ResolutionAction[]>([]);
+  const winter = task.category.winterOps;
+  const actionOptions = winter ? actionsForCategory(task.category.code) : [];
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
@@ -25,11 +30,11 @@ export function ResolveSheet({ task, onClose }: { task: FieldTask; onClose: () =
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
 
-  const canSubmit = after.length > 0 && note.trim().length >= 10;
+  const canSubmit = after.length > 0 && note.trim().length >= 10 && (!winter || actions.length > 0);
 
   const submit = () =>
     resolve.mutate(
-      { id: task.id, version: task.version, note: note.trim(), afterPhotos: after, beforePhotos: before },
+      { id: task.id, version: task.version, note: note.trim(), afterPhotos: after, beforePhotos: before, actions },
       {
         onSuccess: (r) => {
           toast({
@@ -67,6 +72,35 @@ export function ResolveSheet({ task, onClose }: { task: FieldTask; onClose: () =
             <Label hint="isteğe bağlı">Müdahale öncesi fotoğraf</Label>
             <PhotoPicker files={before} onChange={setBefore} max={2} label="Öncesi" cameraOnly />
           </div>
+          {winter && (
+            <fieldset>
+              <legend className="mb-1.5 flex items-center gap-1.5 text-sm font-medium text-fg-2">
+                <Snowflake className="size-4 text-accent" /> Yapılan müdahale *
+              </legend>
+              <div className="grid grid-cols-2 gap-2">
+                {actionOptions.map((a) => {
+                  const on = actions.includes(a);
+                  return (
+                    <label
+                      key={a}
+                      className={cn(
+                        "flex cursor-pointer items-center gap-2 rounded-lg border px-3 py-2.5 text-sm font-medium",
+                        on ? "border-accent bg-accent-soft text-fg" : "border-border bg-surface text-fg-2",
+                      )}
+                    >
+                      <input
+                        type="checkbox"
+                        className="size-4 accent-[var(--accent)]"
+                        checked={on}
+                        onChange={() => setActions(on ? actions.filter((x) => x !== a) : [...actions, a])}
+                      />
+                      {ACTIONS[a]}
+                    </label>
+                  );
+                })}
+              </div>
+            </fieldset>
+          )}
           <div>
             <Label htmlFor="note" hint={`${note.trim().length}/10+`}>
               Yapılan iş *
@@ -84,7 +118,9 @@ export function ResolveSheet({ task, onClose }: { task: FieldTask; onClose: () =
             <CheckCircle2 className="size-5" /> İşi kapat ve vatandaşa bildir
           </Button>
           {!canSubmit && (
-            <p className="text-center text-xs text-muted">En az bir sonrası fotoğrafı ve 10 karakterlik açıklama gerekli.</p>
+            <p className="text-center text-xs text-muted">
+              En az bir sonrası fotoğrafı ve 10 karakterlik açıklama gerekli{winter ? "; kar/buz işlerinde yapılan müdahaleyi işaretleyin" : ""}.
+            </p>
           )}
         </div>
       </div>

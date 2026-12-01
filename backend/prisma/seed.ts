@@ -19,6 +19,9 @@ import { config } from "../src/config/env.ts";
 import type { Prisma } from "../src/generated/prisma/client.ts";
 import {
   AlertSeverity,
+  CameraCondition,
+  MobilityImpact,
+  ResolutionAction,
   IssueStatus,
   LocationSource,
   NotificationType,
@@ -33,6 +36,7 @@ import { generateTrackingCode } from "../src/lib/tracking-code.ts";
 import { computePriority } from "../src/modules/issues/priority.ts";
 import { computeSlaDueDates, DEFAULT_SLA } from "../src/modules/issues/sla.ts";
 import {
+  CAMERAS,
   CATEGORIES,
   CRITICAL_FACILITIES,
   DEPARTMENTS,
@@ -180,6 +184,7 @@ async function main(): Promise<void> {
         dedupRadiusM: c.dedupRadiusM,
         mergeEnabled: MERGE_ENABLED_GROUPS.includes(c.group),
         isWeatherSensitive: c.isWeatherSensitive,
+        winterOps: c.winterOps ?? false,
       },
     });
     categoryIds.set(c.code, row.id);
@@ -320,6 +325,62 @@ async function main(): Promise<void> {
   const allAlerts = [...alerts, frost];
   const alertAt = (t: Date) => allAlerts.find((a) => a.startsAt <= t && a.endsAt >= t) ?? null;
 
+  // Kent kameraları ve gözlem geçmişi ---------------------------------------------
+  console.log("📹 Kameralar oluşturuluyor...");
+  const PROFILE_CONDITION: Record<(typeof CAMERAS)[number]["profile"], CameraCondition> = {
+    clear: CameraCondition.CLEAR,
+    clear_traffic: CameraCondition.TRAFFIC_JAM,
+    snow_light: CameraCondition.SNOW_LIGHT,
+    snow_heavy: CameraCondition.SNOW_HEAVY,
+    ice: CameraCondition.ICE,
+    roof_ice: CameraCondition.ROOF_ICE,
+  };
+  const OBS_NOTES: Partial<Record<CameraCondition, string>> = {
+    SNOW_HEAVY: "Şeritlerde kar birikti, araçlar yavaş ilerliyor.",
+    SNOW_LIGHT: "Hafif kar yağışı, yol açık.",
+    ICE: "Kaldırım ve yol kenarında buzlanma görülüyor.",
+    ROOF_ICE: "Bina saçaklarında buz sarkıtları var.",
+    TRAFFIC_JAM: "Yoğun trafik.",
+    CLEAR: "Normal.",
+  };
+  const cameras = CAMERAS.map((c) => ({ ...c, id: randomUUID() }));
+  await prisma.camera.createMany({
+    data: cameras.map((c) => ({
+      id: c.id,
+      code: c.code,
+      name: c.name,
+      latitude: c.latitude,
+      longitude: c.longitude,
+      headingDeg: c.headingDeg,
+      departmentId: departmentIds.get(c.department) ?? null,
+      neighbourhoodId: nearestOf(neighbourhoods, c).id,
+      streamType: "SIMULATED" as const,
+      simulationProfile: c.profile,
+      lastCondition: PROFILE_CONDITION[c.profile],
+      lastConditionAt: new Date(now.getTime() - randInt(5, 40) * 60_000),
+    })),
+  });
+  const observationRows: Prisma.CameraObservationCreateManyInput[] = [];
+  for (const c of cameras) {
+    const final = PROFILE_CONDITION[c.profile];
+    const history: CameraCondition[] =
+      final === CameraCondition.SNOW_HEAVY
+        ? [CameraCondition.CLEAR, CameraCondition.SNOW_LIGHT, final]
+        : final === CameraCondition.CLEAR
+          ? [CameraCondition.SNOW_LIGHT, final]
+          : [CameraCondition.CLEAR, final];
+    history.forEach((condition, i) => {
+      observationRows.push({
+        cameraId: c.id,
+        observerId: operatorId,
+        condition,
+        note: OBS_NOTES[condition] ?? null,
+        createdAt: new Date(now.getTime() - (history.length - i) * randInt(70, 150) * 60_000),
+      });
+    });
+  }
+  await prisma.cameraObservation.createMany({ data: observationRows });
+
   // Sorun kayıtları -------------------------------------------------------------
   console.log("📍 Sorun kayıtları üretiliyor...");
   const builder = new IssueBuilder({
@@ -332,6 +393,7 @@ async function main(): Promise<void> {
     operatorId,
     alertAt,
     slaFor,
+    cameras,
   });
 
   for (const scenario of SCENARIOS) {
@@ -352,7 +414,9 @@ async function main(): Promise<void> {
         recurrenceOf: scenario.chain ? previous : null,
         mustResolveBefore: nextStart,
         description: scenario.label,
-        forceOpen: scenario.lastOpen === true && nextDaysAgo === undefined,
+        forceOpen:
+          (scenario.lastOpen === true && nextDaysAgo === undefined) ||
+          (scenario.openWithinDays !== undefined && daysAgo <= scenario.openWithinDays),
       });
     }
   }
@@ -362,7 +426,7 @@ async function main(): Promise<void> {
     const daysAgo = randInt(0, HISTORY_DAYS);
     const winter = daysAgo <= 25;
     const category = weightedPick(backgroundCategories, (c) => {
-      if (["WEATHER.ICE", "WEATHER.ICICLE", "WEATHER.SNOW_BLOCKED"].includes(c.code)) return winter ? 3 : 0;
+      if (c.winterOps) return winter ? 2.5 : 0;
       if (c.code === "ROAD.POTHOLE") return 4;
       if (c.group === "WASTE") return 3;
       if (c.code === "LIGHT.STREETLIGHT") return 3;
@@ -429,6 +493,7 @@ interface BuilderDeps {
   operatorId: string;
   alertAt: (t: Date) => { id: string; severity: AlertSeverity } | null;
   slaFor: (c: CategorySeed, p: Priority) => { responseMinutes: number; resolveMinutes: number };
+  cameras: Array<{ id: string; latitude: number; longitude: number }>;
 }
 
 interface PlanInput {
@@ -476,6 +541,14 @@ class IssueBuilder {
       randInt(0, Math.min(6, reportCount * 2)),
     );
 
+    // Kış operasyonu: ulaşım etkisi; kameranın gördüğü bölgedeyse kayıt kamera izleme merkezinden açılmış olabilir
+    const mobilityImpact = category.winterOps && !category.code.includes("ROOF") && !category.code.includes("ICICLE")
+      ? pick([MobilityImpact.SLOWED, MobilityImpact.PEDESTRIAN_DIFFICULT, MobilityImpact.VEHICLE_DIFFICULT, MobilityImpact.VEHICLE_DIFFICULT, MobilityImpact.BLOCKED])
+      : null;
+    const nearCamera = this.deps.cameras.find((c) => haversineMeters(c, point) <= 300) ?? null;
+    const fromCamera = nearCamera !== null && category.group === "WEATHER" && rand() < 0.45;
+    if (fromCamera) reporters[0] = this.deps.operatorId;
+
     const priority = computePriority({
       categoryBaseWeight: category.baseWeight,
       reportCount,
@@ -484,6 +557,7 @@ class IssueBuilder {
       nearCriticalFacility,
       weatherAlertSeverity: alert?.severity ?? null,
       recurrenceIndex,
+      mobilityImpact,
     });
     const policy = this.deps.slaFor(category, priority.priority);
     const due = computeSlaDueDates(reportedAt, policy);
@@ -566,6 +640,9 @@ class IssueBuilder {
       weatherAlertId: alert?.id ?? null,
       nearCriticalFacility,
       resolutionNote: resolvedAt ? resolutionNoteFor(category) : null,
+      resolutionActions: resolvedAt && category.winterOps ? actionsFor(category) : [],
+      mobilityImpact,
+      originChannel: fromCamera ? ReportChannel.CAMERA : ReportChannel.WEB,
       resolvedById: resolvedAt ? agent : null,
       firstReportedAt: reportedAt,
       lastReportedAt: reportedAt,
@@ -598,7 +675,9 @@ class IssueBuilder {
         locationAccuracyM: round1(randBetween(4, 35)),
         locationSource: rand() < 0.7 ? LocationSource.GPS : LocationSource.MAP_PICK,
         citizenUrgency: urgencies[index] ?? 2,
-        channel: rand() < 0.08 ? ReportChannel.OPERATOR_PHONE : ReportChannel.WEB,
+        channel: index === 0 && fromCamera ? ReportChannel.CAMERA : rand() < 0.08 ? ReportChannel.OPERATOR_PHONE : ReportChannel.WEB,
+        cameraId: index === 0 && fromCamera ? (nearCamera?.id ?? null) : null,
+        mobilityImpact,
         wasMerged: index > 0,
         mergeDistanceM: index > 0 ? round1(haversineMeters(point, reportPoint)) : null,
         createdAt,
@@ -684,6 +763,18 @@ function erzurumMeanTemperature(date: Date): number {
   return (monthly[month] ?? 0) * (1 - fraction) + (monthly[next] ?? 0) * fraction;
 }
 
+function actionsFor(category: CategorySeed): ResolutionAction[] {
+  if (category.code.includes("ROOF") || category.code.includes("ICICLE")) return [ResolutionAction.SAFETY_CORDON, ResolutionAction.ICICLE_REMOVAL, ResolutionAction.ROOF_SNOW_REMOVAL];
+  if (category.code.includes("ICE")) return [ResolutionAction.SALTING, ResolutionAction.GRITTING];
+  return [ResolutionAction.SNOW_PLOWING, ResolutionAction.SALTING, ...(rand() < 0.4 ? [ResolutionAction.SNOW_HAULING] : [])];
+}
+
+function nearestOf<T extends { latitude: number; longitude: number }>(items: readonly T[], p: LatLng): T {
+  let best = must(items[0]);
+  for (const item of items) if (haversineMeters(item, p) < haversineMeters(best, p)) best = item;
+  return best;
+}
+
 function resolutionNoteFor(category: CategorySeed): string {
   const notes: Record<string, string> = {
     INFRASTRUCTURE: "Arızalı hat bölümü değiştirildi, hat basınç testi yapıldı.",
@@ -691,7 +782,11 @@ function resolutionNoteFor(category: CategorySeed): string {
     ROAD: "Bozulan bölüm kesilerek sıcak asfalt ile yamandı.",
     LIGHTING: "Armatür ve sigorta değiştirildi, aydınlatma test edildi.",
     PARKS: "Hasarlı ekipman sökülüp yenisiyle değiştirildi.",
-    WEATHER: "Bölgeye müdahale edildi; tuzlama / tahliye çalışması tamamlandı.",
+    WEATHER: category.code.includes("ROOF") || category.code.includes("ICICLE")
+      ? "Alan şeritle kapatıldı, saçak buzları ve çatıdaki kar kütlesi merdivenli araçla indirildi."
+      : category.code.includes("SNOW") || category.code.includes("ICE")
+        ? "Yol küreme aracıyla açıldı, tuzlama yapıldı; yaya geçitlerine kum serpildi."
+        : "Bölgeye müdahale edildi; tahliye çalışması tamamlandı.",
     OTHER: "Gerekli müdahale yapıldı.",
   };
   return notes[category.group] ?? "Gerekli müdahale yapıldı.";

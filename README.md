@@ -1,6 +1,6 @@
 # KentGöz — Akıllı Kent Sorun Bildirim ve Yönetim Platformu
 
-Akıllı kentin **kör noktalarındaki** sorunları (altyapı, atık, karayolu, aydınlatma, meteorolojik olaylar) vatandaşlardan toplayan, tekrar eden bildirimleri tek kayıtta birleştiren, işi **sahadaki en yakın ekibe** öncelikli yönlendiren ve **mekânsal-istatistiksel analizle** sorunların biriktiği bölgeleri Google Maps üzerinde gösteren web platformu.
+Akıllı kentin **kör noktalarındaki** sorunları (altyapı, atık, karayolu, aydınlatma, kar/buz ve diğer meteorolojik olaylar) vatandaşlardan ve **kent kameralarını izleyen merkez birimlerden** toplayan, tekrar eden bildirimleri tek kayıtta birleştiren, işi **sahadaki en yakın ekibe** öncelikli yönlendiren ve **mekânsal-istatistiksel analizle** sorunların biriktiği bölgeleri Google Maps üzerinde gösteren web platformu.
 
 Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
 
@@ -19,6 +19,10 @@ Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
 | Vatandaş portalı | Komuta: Ekip Ata | Saha görev ekranı |
 |---|---|---|
 | ![](docs/ekran-goruntuleri/vatandas-konum.jpg) | ![](docs/ekran-goruntuleri/komuta-ekip-ata.jpg) | ![](docs/ekran-goruntuleri/saha-gorevler.jpg) |
+
+| Kamera İzleme Merkezi | Kış operasyonu (komuta) | Saha: tuzlama / küreme kaydı |
+|---|---|---|
+| ![](docs/ekran-goruntuleri/kamera-izleme-merkezi.jpg) | ![](docs/ekran-goruntuleri/komuta-kis-operasyonu.jpg) | ![](docs/ekran-goruntuleri/saha-kis-mudahale.jpg) |
 
 Diğer görüntüler (koyu tema, kör nokta altıgenleri, takip, onarım kapatma): [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/). Görüntüler Google Maps API anahtarı olmadan alındığı için haritada "geliştirme" filigranı var.
 
@@ -51,6 +55,7 @@ Arayüz `http://localhost:3001`, API `http://localhost:3000` adresinde çalış�
 1. ✅ Teknik tasarım dokümanı
 2. ✅ Veritabanı katmanı ve çekirdek servisler (bildirim birleştirme, kör nokta analizi, iş emri akışı)
 3. ✅ Arayüzler: vatandaş portalı, komuta haritası, saha ekranı; saha öncelikli ekip yönlendirme
+   ✅ Kış operasyonu (kar birikimi, tuzlama, çatı/saçak buzu) ve Kamera İzleme Merkezi
 4. ⏳ Analitik motoru: Getis-Ord Gi\*, DBSCAN, kronik nokta skoru, hava durumu korelasyonu, risk tahmini
 5. ⏳ Analitik panoları, trend grafikleri, raporlama
 6. ⏳ Güvenlik sıkılaştırma (yenileme anahtarı, 2FA), WebSocket, CI/CD ve sunum demosu

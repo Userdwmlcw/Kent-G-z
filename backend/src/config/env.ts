@@ -41,8 +41,6 @@ const envSchema = z.object({
   DISPATCH_ROAD_FACTOR: numberFromEnv(1.35),
   /** Kent içi ortalama ekip aracı hızı (km/sa) */
   DISPATCH_AVG_SPEED_KMH: numberFromEnv(25),
-  /** Araç başına km maliyeti (TL) — yakıt + amortisman + personel; varsayım, belediye verisiyle güncellenmeli */
-  DISPATCH_COST_PER_KM_TRY: numberFromEnv(15),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

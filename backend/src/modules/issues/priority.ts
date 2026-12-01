@@ -1,4 +1,4 @@
-import { AlertSeverity, Priority } from "../../generated/prisma/enums.ts";
+import { AlertSeverity, MobilityImpact, Priority } from "../../generated/prisma/enums.ts";
 
 /**
  * Öncelik puanı (0–100) — açıklanabilir, toplamsal bir model.
@@ -12,6 +12,9 @@ import { AlertSeverity, Priority } from "../../generated/prisma/enums.ts";
  * | Kritik tesis yakınlığı      | okul/hastane vb. yakınında ise 10       | 10   |
  * | Aktif hava uyarısı          | SARI 5 / TURUNCU 8 / KIRMIZI 10         | 10   |
  * | Kronik nokta (tekrar)       | min(10, 4 × recurrenceIndex)            | 10   |
+ * | Ulaşım etkisi (kış)         | yavaş 3 / yaya 5 / araç 7 / kapalı 10   | 10   |
+ *
+ * Toplam 100 ile sınırlanır.
  *
  * Logaritmik bildirim etkisi: 1→2 bildirim büyük fark yaratır, 20→21 bildirim neredeyse hiç
  * yaratmaz. Böylece kalabalık bölgelerdeki sorunlar puanı tek başına domine edemez.
@@ -24,6 +27,7 @@ export interface PriorityInput {
   nearCriticalFacility: boolean;
   weatherAlertSeverity: AlertSeverity | null;
   recurrenceIndex: number;
+  mobilityImpact?: MobilityImpact | null | undefined;
 }
 
 export interface PriorityBreakdown {
@@ -34,6 +38,7 @@ export interface PriorityBreakdown {
   criticalFacility: number;
   weather: number;
   recurrence: number;
+  mobility: number;
 }
 
 export interface PriorityResult {
@@ -48,6 +53,22 @@ const WEATHER_POINTS: Record<AlertSeverity, number> = {
   [AlertSeverity.RED]: 10,
 };
 
+const MOBILITY_POINTS: Record<MobilityImpact, number> = {
+  [MobilityImpact.SLOWED]: 3,
+  [MobilityImpact.PEDESTRIAN_DIFFICULT]: 5,
+  [MobilityImpact.VEHICLE_DIFFICULT]: 7,
+  [MobilityImpact.BLOCKED]: 10,
+};
+
+const MOBILITY_RANK: Record<MobilityImpact, number> = { SLOWED: 1, PEDESTRIAN_DIFFICULT: 2, VEHICLE_DIFFICULT: 3, BLOCKED: 4 };
+
+/** İki ulaşım etkisinden daha ağır olanı */
+export function moreSevereMobility(a: MobilityImpact | null, b: MobilityImpact | null | undefined): MobilityImpact | null {
+  if (!b) return a;
+  if (!a) return b;
+  return MOBILITY_RANK[b] > MOBILITY_RANK[a] ? b : a;
+}
+
 const clamp = (value: number, min: number, max: number): number => Math.min(max, Math.max(min, value));
 const round2 = (value: number): number => Math.round(value * 100) / 100;
 
@@ -60,6 +81,7 @@ export function computePriority(input: PriorityInput): PriorityResult {
     criticalFacility: input.nearCriticalFacility ? 10 : 0,
     weather: input.weatherAlertSeverity ? WEATHER_POINTS[input.weatherAlertSeverity] : 0,
     recurrence: Math.min(10, 4 * Math.max(0, input.recurrenceIndex)),
+    mobility: input.mobilityImpact ? MOBILITY_POINTS[input.mobilityImpact] : 0,
   };
   const roundedBreakdown = Object.fromEntries(
     Object.entries(breakdown).map(([key, value]) => [key, round2(value)]),

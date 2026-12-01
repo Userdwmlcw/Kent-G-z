@@ -1,7 +1,7 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
 import type { Prisma } from "../../generated/prisma/client.ts";
-import { CategoryGroup, IssueStatus, Priority, UserRole } from "../../generated/prisma/enums.ts";
+import { CategoryGroup, IssueStatus, MobilityImpact, Priority, ReportChannel, UserRole } from "../../generated/prisma/enums.ts";
 import { ok } from "../../lib/api-response.ts";
 import { forbidden, notFound } from "../../lib/errors.ts";
 import type { ServiceContext } from "../../lib/service-context.ts";
@@ -36,6 +36,8 @@ const issueListSelect = {
   priority: true,
   priorityScore: true,
   recurrenceIndex: true,
+  mobilityImpact: true,
+  originChannel: true,
   latitude: true,
   longitude: true,
   reportCount: true,
@@ -48,7 +50,7 @@ const issueListSelect = {
   nearCriticalFacility: true,
   updatedAt: true,
   version: true,
-  category: { select: { code: true, nameTr: true, group: true, color: true, icon: true } },
+  category: { select: { code: true, nameTr: true, group: true, color: true, icon: true, winterOps: true } },
   neighbourhood: { select: { name: true } },
   assignedTeam: { select: { id: true, name: true } },
 } satisfies Prisma.IssueSelect;
@@ -66,9 +68,11 @@ export interface IssueListItem {
   urgency: IssueUrgency;
   lifecycle: IssueLifecycle;
   recurrenceIndex: number;
+  mobilityImpact: MobilityImpact | null;
+  originChannel: ReportChannel;
   latitude: number;
   longitude: number;
-  category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null };
+  category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null; winterOps: boolean };
   neighbourhood: string | null;
   reportCount: number;
   supportCount: number;
@@ -96,6 +100,8 @@ export function toListItem(row: IssueListRow, now: Date): IssueListItem {
     urgency: urgencyOf(row.priority, row.status),
     lifecycle: lifecycleOf(row.status, row.recurrenceIndex),
     recurrenceIndex: row.recurrenceIndex,
+    mobilityImpact: row.mobilityImpact,
+    originChannel: row.originChannel,
     latitude: row.latitude,
     longitude: row.longitude,
     category: {
@@ -104,6 +110,7 @@ export function toListItem(row: IssueListRow, now: Date): IssueListItem {
       group: row.category.group,
       color: row.category.color,
       icon: row.category.icon,
+      winterOps: row.category.winterOps,
     },
     neighbourhood: row.neighbourhood?.name ?? null,
     reportCount: row.reportCount,
@@ -186,6 +193,7 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
         addressText: true,
         departmentId: true,
         resolutionNote: true,
+        resolutionActions: true,
         recurrenceOfId: true,
         assignedAt: true,
         startedAt: true,
@@ -201,9 +209,13 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
             channel: true,
             wasMerged: true,
             mergeDistanceM: true,
+            camera: { select: { id: true, code: true, name: true } },
           },
         },
-        attachments: { orderBy: { createdAt: "asc" }, select: { id: true, kind: true, storageKey: true, createdAt: true } },
+        attachments: {
+          orderBy: { createdAt: "asc" },
+          select: { id: true, kind: true, storageKey: true, createdAt: true, report: { select: { channel: true } } },
+        },
         statusHistory: {
           orderBy: { createdAt: "asc" },
           select: { fromStatus: true, toStatus: true, note: true, createdAt: true, actor: { select: { role: true } } },
@@ -244,6 +256,7 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
       description: issue.description,
       addressText: issue.addressText,
       resolutionNote: issue.resolutionNote,
+      resolutionActions: issue.resolutionActions,
       assignedAt: issue.assignedAt?.toISOString() ?? null,
       startedAt: issue.startedAt?.toISOString() ?? null,
       department,
@@ -253,6 +266,7 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
       attachments: attachments.map((a) => ({
         id: a.id,
         kind: a.kind,
+        source: a.report?.channel ?? null,
         url: ctx.storage.publicUrl(a.storageKey),
         createdAt: a.createdAt.toISOString(),
       })),
@@ -309,7 +323,18 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
     const categories = await ctx.prisma.category.findMany({
       where: { isActive: true },
       orderBy: [{ group: "asc" }, { nameTr: "asc" }],
-      select: { id: true, code: true, group: true, nameTr: true, icon: true, color: true, mergeEnabled: true, dedupRadiusM: true },
+      select: {
+        id: true,
+        code: true,
+        group: true,
+        nameTr: true,
+        icon: true,
+        color: true,
+        mergeEnabled: true,
+        dedupRadiusM: true,
+        winterOps: true,
+        defaultDepartmentId: true,
+      },
     });
     return ok({ items: categories });
   });

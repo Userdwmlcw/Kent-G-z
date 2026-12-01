@@ -1,6 +1,6 @@
 import type { FastifyInstance } from "fastify";
 import { z } from "zod";
-import { UserRole } from "../../generated/prisma/enums.ts";
+import { ResolutionAction, UserRole } from "../../generated/prisma/enums.ts";
 import { ok } from "../../lib/api-response.ts";
 import { AppError } from "../../lib/errors.ts";
 import { readMultipart } from "../../lib/multipart.ts";
@@ -27,6 +27,12 @@ const startBody = z
 const resolveFields = z.object({
   resolutionNote: z.string().trim().min(10).max(2000),
   expectedVersion,
+  /** "SNOW_PLOWING,SALTING" biçiminde */
+  actions: z
+    .string()
+    .optional()
+    .transform((v) => (v ? v.split(",").map((s) => s.trim()).filter(Boolean) : []))
+    .pipe(z.array(z.enum(ResolutionAction)).max(8)),
 });
 
 export async function workOrderRoutes(app: FastifyInstance, ctx: ServiceContext, maxPhotos: number): Promise<void> {
@@ -79,6 +85,7 @@ export async function workOrderRoutes(app: FastifyInstance, ctx: ServiceContext,
           issueId,
           resolutionNote: fields.resolutionNote,
           expectedVersion: fields.expectedVersion,
+          actions: fields.actions,
           afterPhotos,
           beforePhotos,
         }),
@@ -111,6 +118,8 @@ export async function workOrderRoutes(app: FastifyInstance, ctx: ServiceContext,
           priority: true,
           priorityScore: true,
           recurrenceIndex: true,
+          mobilityImpact: true,
+          originChannel: true,
           latitude: true,
           longitude: true,
           addressText: true,
@@ -118,7 +127,7 @@ export async function workOrderRoutes(app: FastifyInstance, ctx: ServiceContext,
           assignedAt: true,
           slaResolveDue: true,
           version: true,
-          category: { select: { code: true, nameTr: true, group: true } },
+          category: { select: { code: true, nameTr: true, group: true, winterOps: true } },
           neighbourhood: { select: { name: true } },
           assignedTeam: { select: { id: true, name: true } },
           attachments: { where: { kind: "REPORT" }, take: 3, select: { storageKey: true } },

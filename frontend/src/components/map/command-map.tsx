@@ -7,7 +7,9 @@ import { AdvancedMarker, Map, useMap } from "@vis.gl/react-google-maps";
 import { useEffect, useMemo } from "react";
 import { CITY_CENTER } from "@/lib/geo";
 import { BLIND_SPOT_LEVEL } from "@/lib/issue-style";
-import type { BlindSpotReport, IssueListItem, TeamItem } from "@/lib/types";
+import { CAMERA_CONDITION } from "@/lib/issue-style";
+import type { BlindSpotReport, CameraSummary, IssueListItem, TeamItem } from "@/lib/types";
+import { Video } from "lucide-react";
 import { ClusteredIssues } from "./clustered-issues";
 import { DeckOverlay } from "./deck-overlay";
 import { DevKeyBadge, GOOGLE_MAP_ID, MapsProvider, useMapColorScheme } from "./google-maps";
@@ -18,6 +20,7 @@ export interface CommandMapLayers {
   heat: boolean;
   blindSpots: boolean;
   teams: boolean;
+  cameras: boolean;
 }
 
 export interface CommandMapProps {
@@ -28,6 +31,8 @@ export interface CommandMapProps {
   blindSpots: BlindSpotReport | undefined;
   teams: TeamItem[] | undefined;
   highlightedTeamId: string | null;
+  cameras: CameraSummary[] | undefined;
+  onCameraClick: (code: string) => void;
   /** Kör nokta / ekip listesinden tıklanan noktaya odaklan (key her tıklamada değişir) */
   focusPoint: { latitude: number; longitude: number; key: number } | null;
 }
@@ -65,7 +70,18 @@ function FocusPoint({ point }: { point: CommandMapProps["focusPoint"] }) {
   return null;
 }
 
-function CommandMapInner({ issues, selectedId, onSelect, layers, blindSpots, teams, highlightedTeamId, focusPoint }: CommandMapProps) {
+function CommandMapInner({
+  issues,
+  selectedId,
+  onSelect,
+  layers,
+  blindSpots,
+  teams,
+  highlightedTeamId,
+  focusPoint,
+  cameras,
+  onCameraClick,
+}: CommandMapProps) {
   const colorScheme = useMapColorScheme();
   const selected = useMemo(() => issues.find((i) => i.id === selectedId), [issues, selectedId]);
 
@@ -137,6 +153,23 @@ function CommandMapInner({ issues, selectedId, onSelect, layers, blindSpots, tea
               <TeamMarker name={t.name} dutyStatus={t.dutyStatus} highlighted={t.id === highlightedTeamId} />
             </AdvancedMarker>
           ))}
+      {layers.cameras &&
+        (cameras ?? []).map((c) => (
+          <AdvancedMarker
+            key={c.id}
+            position={{ lat: c.latitude, lng: c.longitude }}
+            title={`${c.code} · ${c.name} — ${CAMERA_CONDITION[c.lastCondition].label}`}
+            onClick={() => onCameraClick(c.code)}
+            zIndex={1200}
+          >
+            <div
+              className="flex size-6 items-center justify-center rounded-full border-2 border-white text-white shadow"
+              style={{ background: CAMERA_CONDITION[c.lastCondition].color }}
+            >
+              <Video className="size-3.5" strokeWidth={2.5} />
+            </div>
+          </AdvancedMarker>
+        ))}
       <FocusSelected issue={selected} />
       <FocusPoint point={focusPoint} />
     </Map>

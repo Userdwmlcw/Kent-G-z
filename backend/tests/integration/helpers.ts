@@ -57,6 +57,11 @@ export interface Fixtures {
   potholeCategoryId: string;
   lightCategoryId: string;
   parkCategoryId: string;
+  snowCategoryId: string;
+  snowDepartmentId: string;
+  snowTeamId: string;
+  snowAgent: Actor;
+  cameraId: string;
   teamId: string;
   otherTeamId: string;
   operator: Actor;
@@ -131,6 +136,25 @@ export async function seedFixtures(prisma: PrismaClient): Promise<Fixtures> {
     },
   });
 
+  const afet = await prisma.department.create({ data: { code: "AFET", name: "Karla Mücadele" } });
+  const snow = await prisma.category.create({
+    data: {
+      code: "WEATHER.SNOW_ACCUMULATION",
+      group: CategoryGroup.WEATHER,
+      nameTr: "Yoğun kar birikimi",
+      nameEn: "Heavy snow",
+      defaultDepartmentId: afet.id,
+      baseWeight: 8,
+      dedupRadiusM: 100,
+      isWeatherSensitive: true,
+      winterOps: true,
+    },
+  });
+  const snowTeam = await prisma.team.create({ data: { departmentId: afet.id, name: "Karla Mücadele Ekibi 1" } });
+  const camera = await prisma.camera.create({
+    data: { code: "KAM-T1", name: "Test Kamerası", latitude: 39.9058, longitude: 41.2745, streamType: "SIMULATED", simulationProfile: "snow_heavy" },
+  });
+
   const team = await prisma.team.create({ data: { departmentId: department.id, name: "Asfalt Ekibi 1" } });
   const otherTeam = await prisma.team.create({ data: { departmentId: other.id, name: "Aydınlatma Ekibi" } });
 
@@ -140,6 +164,8 @@ export async function seedFixtures(prisma: PrismaClient): Promise<Fixtures> {
   const outsiderAgent = await createUser(prisma, UserRole.FIELD_AGENT, other.id);
   await prisma.teamMember.create({ data: { teamId: team.id, userId: agent.id, isLead: true } });
   await prisma.teamMember.create({ data: { teamId: otherTeam.id, userId: outsiderAgent.id } });
+  const snowAgent = await createUser(prisma, UserRole.FIELD_AGENT, afet.id);
+  await prisma.teamMember.create({ data: { teamId: snowTeam.id, userId: snowAgent.id } });
 
   const citizens: Actor[] = [];
   for (let i = 0; i < 8; i++) citizens.push(await createUser(prisma, UserRole.CITIZEN));
@@ -150,6 +176,11 @@ export async function seedFixtures(prisma: PrismaClient): Promise<Fixtures> {
     potholeCategoryId: pothole.id,
     lightCategoryId: light.id,
     parkCategoryId: parkCategory.id,
+    snowCategoryId: snow.id,
+    snowDepartmentId: afet.id,
+    snowTeamId: snowTeam.id,
+    snowAgent,
+    cameraId: camera.id,
     teamId: team.id,
     otherTeamId: otherTeam.id,
     operator,

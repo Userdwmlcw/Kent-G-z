@@ -1,6 +1,6 @@
 "use client";
 
-import { CheckCircle2, Layers, RotateCcw, Truck } from "lucide-react";
+import { CheckCircle2, Layers, RotateCcw, Truck, Video } from "lucide-react";
 import { useState } from "react";
 import type { CommandMapLayers } from "@/components/map/command-map";
 import { cn } from "@/components/ui/cn";
@@ -11,6 +11,7 @@ const LAYER_LABELS: Record<keyof CommandMapLayers, string> = {
   heat: "Kör nokta ısı haritası",
   blindSpots: "Kör nokta altıgenleri",
   teams: "Sahadaki ekipler",
+  cameras: "Kent kameraları",
 };
 
 export function LayerToggle({ layers, onChange }: { layers: CommandMapLayers; onChange: (l: CommandMapLayers) => void }) {
@@ -78,6 +79,12 @@ export function MapLegend({ showHeat }: { showHeat: boolean }) {
               <Truck className="size-2.5" />
             </span>
             Sahadaki ekip
+          </span>
+          <span className="flex items-center gap-2">
+            <span className="flex size-4 items-center justify-center rounded-full bg-[#2563eb] text-white">
+              <Video className="size-2.5" />
+            </span>
+            Kamera (renk: son gözlem)
           </span>
         </div>
         {showHeat && (

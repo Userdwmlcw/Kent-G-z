@@ -12,7 +12,7 @@ import { formatKm, slaText } from "@/lib/format";
 import { URGENCY } from "@/lib/issue-style";
 import { useStartTask } from "@/lib/queries";
 import type { FieldTask } from "@/lib/types";
-import { LifecycleBadge, UrgencyBadge } from "../command/issue-badges";
+import { LifecycleBadge, MobilityBadge, OriginBadge, UrgencyBadge } from "../command/issue-badges";
 
 export function TaskCard({
   task,
@@ -55,6 +55,8 @@ export function TaskCard({
         <div className="mt-3 flex flex-wrap gap-1.5">
           <UrgencyBadge urgency={task.urgency} />
           <LifecycleBadge lifecycle={task.lifecycle} recurrenceIndex={task.recurrenceIndex} />
+          {task.mobilityImpact && <MobilityBadge impact={task.mobilityImpact} />}
+          <OriginBadge channel={task.originChannel} />
           {task.reportCount > 1 && (
             <span className="inline-flex items-center gap-1 text-xs text-fg-2">
               <Users className="size-3.5" /> {task.reportCount} bildirim

@@ -5,12 +5,18 @@ import { api } from "./api";
 import type {
   AppNotification,
   BlindSpotReport,
+  CameraCondition,
+  CameraDetail,
+  CameraSummary,
+  StaffReportResult,
+  TeamSuggestion,
   Category,
   FieldStatus,
   FieldTask,
   IssueDetail,
   IssueListResponse,
   MyReport,
+  ResolutionAction,
   TeamDutyStatus,
   TeamItem,
   TeamSuggestionResult,
@@ -30,6 +36,9 @@ export const queryKeys = {
   myTasks: ["my-tasks"] as const,
   fieldStatus: ["field-status"] as const,
   notifications: ["notifications"] as const,
+  cameras: ["cameras"] as const,
+  camera: (id: string) => ["camera", id] as const,
+  rank: (categoryId: string, lat: number, lng: number) => ["rank", categoryId, lat.toFixed(5), lng.toFixed(5)] as const,
 };
 
 /** Canlı akış yenileme aralığı */
@@ -161,9 +170,17 @@ export function useStartTask() {
 export function useResolveTask() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: { id: string; version: number; note: string; afterPhotos: File[]; beforePhotos: File[] }) => {
+    mutationFn: (input: {
+      id: string;
+      version: number;
+      note: string;
+      afterPhotos: File[];
+      beforePhotos: File[];
+      actions: ResolutionAction[];
+    }) => {
       const form = new FormData();
       form.set("resolutionNote", input.note);
+      if (input.actions.length > 0) form.set("actions", input.actions.join(","));
       form.set("expectedVersion", String(input.version));
       input.afterPhotos.forEach((f) => form.append("afterPhotos", f, f.name));
       input.beforePhotos.forEach((f) => form.append("beforePhotos", f, f.name));
@@ -181,5 +198,63 @@ export function useSetDuty() {
   return useMutation({
     mutationFn: (dutyStatus: TeamDutyStatus) => api<FieldStatus>("/field/duty", { body: { dutyStatus } }),
     onSuccess: (data) => qc.setQueryData(queryKeys.fieldStatus, data),
+  });
+}
+
+// ── Kamera izleme ──────────────────────────────────────────────────
+
+export function useCameras(enabled = true) {
+  return useQuery({
+    queryKey: queryKeys.cameras,
+    queryFn: () => api<{ items: CameraSummary[] }>("/cameras").then((r) => r.items),
+    enabled,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useCamera(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.camera(id ?? ""),
+    queryFn: () => api<CameraDetail>(`/cameras/${id}`),
+    enabled: id !== null,
+    refetchInterval: 30_000,
+  });
+}
+
+export function useAddObservation() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { cameraId: string; condition: CameraCondition; note?: string }) =>
+      api<{ id: string }>(`/cameras/${input.cameraId}/observations`, {
+        body: { condition: input.condition, note: input.note || undefined },
+      }),
+    onSuccess: (_d, input) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.cameras });
+      void qc.invalidateQueries({ queryKey: queryKeys.camera(input.cameraId) });
+    },
+  });
+}
+
+/** Henüz açılmamış rapor için ekip sıralaması */
+export function useDispatchRank(categoryId: string | null, point: { latitude: number; longitude: number } | null) {
+  return useQuery({
+    queryKey: queryKeys.rank(categoryId ?? "", point?.latitude ?? 0, point?.longitude ?? 0),
+    queryFn: () =>
+      api<{ suggestions: TeamSuggestion[] }>(
+        `/dispatch/rank?categoryId=${categoryId}&latitude=${point?.latitude}&longitude=${point?.longitude}`,
+      ).then((r) => r.suggestions),
+    enabled: categoryId !== null && point !== null,
+  });
+}
+
+export function useStaffReport() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (form: FormData) => api<StaffReportResult>("/operations/reports", { method: "POST", form }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.issues });
+      void qc.invalidateQueries({ queryKey: queryKeys.cameras });
+      void qc.invalidateQueries({ queryKey: queryKeys.teams });
+    },
   });
 }

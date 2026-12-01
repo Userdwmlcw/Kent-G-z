@@ -12,6 +12,7 @@ import { dispatchRoutes } from "./modules/dispatch/dispatch.routes.ts";
 import { issueRoutes } from "./modules/issues/issue.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { notificationRoutes } from "./modules/notifications/notification.routes.ts";
+import { operationsRoutes } from "./modules/operations/operations.routes.ts";
 import { reportRoutes } from "./modules/reports/report.routes.ts";
 import { workOrderRoutes } from "./modules/work-orders/work-order.routes.ts";
 import { authPlugin } from "./plugins/auth.ts";
@@ -72,6 +73,7 @@ export async function buildApp({ config, ctx, logger = true }: BuildAppOptions):
       await reportRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await issueRoutes(api, ctx);
       await dispatchRoutes(api, ctx);
+      await operationsRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await analyticsRoutes(api, ctx);
       await workOrderRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await notificationRoutes(api, ctx);

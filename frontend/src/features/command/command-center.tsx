@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
 import { Brand } from "@/components/brand";
 import { CommandMap } from "@/components/map/lazy";
+import { OpsNav } from "@/components/ops-nav";
 import type { CommandMapLayers } from "@/components/map/command-map";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { cn } from "@/components/ui/cn";
@@ -14,7 +15,8 @@ import { useToast } from "@/components/ui/toast";
 import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { formatTime } from "@/lib/format";
-import { LIVE_INTERVAL_MS, useBlindSpots, useIssues, useTeamSuggestions, useTeams } from "@/lib/queries";
+import { LIVE_INTERVAL_MS, useBlindSpots, useCameras, useIssues, useTeamSuggestions, useTeams } from "@/lib/queries";
+import { useRouter } from "next/navigation";
 import { AssignPanel } from "./assign-panel";
 import { FeedFiltersBar, LiveFeed, sortForFeed } from "./feed-panel";
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, type FeedFilters } from "./filters";
@@ -38,7 +40,9 @@ function CommandCenterInner() {
   const { session, logout } = useSession();
   const issuesQuery = useIssues();
   const teamsQuery = useTeams();
-  const [layers, setLayers] = useState<CommandMapLayers>({ pins: true, heat: true, blindSpots: false, teams: true });
+  const router = useRouter();
+  const [layers, setLayers] = useState<CommandMapLayers>({ pins: true, heat: true, blindSpots: false, teams: true, cameras: true });
+  const camerasQuery = useCameras(layers.cameras);
   const blindSpotsQuery = useBlindSpots(30, true);
   const [filters, setFilters] = useState<FeedFilters>(DEFAULT_FILTERS);
   const [selectedId, setSelectedId] = useState<string | null>(null);
@@ -77,8 +81,10 @@ function CommandCenterInner() {
       urgency: summary?.byUrgency ?? {},
       lifecycle: summary?.byLifecycle ?? {},
       slaBreached: summary?.slaBreached ?? 0,
+      winter: (issuesQuery.data?.items ?? []).filter((i) => i.category.winterOps && i.urgency !== "RESOLVED").length,
+      staff: (issuesQuery.data?.items ?? []).filter((i) => i.originChannel === "CAMERA" || i.originChannel === "STAFF_OBSERVATION").length,
     }),
-    [summary],
+    [summary, issuesQuery.data],
   );
   const openCount = allItems.filter((i) => i.urgency !== "RESOLVED").length;
   const fieldTeams = (teamsQuery.data ?? []).filter((t) => t.isInField).length;
@@ -105,7 +111,8 @@ function CommandCenterInner() {
       {/* Üst çubuk */}
       <header className="flex items-center gap-3 border-b border-border bg-surface px-3 py-2 sm:px-4">
         <Brand subtitle="Komuta ve Kontrol" />
-        <div className="ml-2 hidden items-center gap-2 lg:flex">
+        <OpsNav />
+        <div className="ml-2 hidden items-center gap-2 2xl:flex">
           <Kpi icon={<Radio className="size-4" />} label="Açık iş" value={openCount} color="var(--accent)" loading={issuesQuery.isLoading} />
           <Kpi icon={<Siren className="size-4" />} label="Kritik" value={counts.urgency.CRITICAL ?? 0} color="var(--critical)" loading={issuesQuery.isLoading} />
           <Kpi icon={<AlertOctagon className="size-4" />} label="SLA aşımı" value={counts.slaBreached} color="var(--warning)" loading={issuesQuery.isLoading} />
@@ -206,6 +213,8 @@ function CommandCenterInner() {
               teams={teamsQuery.data}
               highlightedTeamId={highlightedTeamId}
               focusPoint={focusPoint}
+              cameras={camerasQuery.data}
+              onCameraClick={(code) => router.push(`/kameralar?kamera=${encodeURIComponent(code)}`)}
             />
           )}
           <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-col gap-2">

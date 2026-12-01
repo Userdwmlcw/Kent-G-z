@@ -17,6 +17,19 @@ export type CategoryGroup = "INFRASTRUCTURE" | "WASTE" | "ROAD" | "LIGHTING" | "
 export type IssueLifecycle = "FIRST_TIME" | "RECURRING" | "RESOLVED";
 export type IssueUrgency = "CRITICAL" | "HIGH" | "NORMAL" | "RESOLVED";
 export type TeamDutyStatus = "OFF_DUTY" | "AVAILABLE" | "ON_TASK";
+export type MobilityImpact = "SLOWED" | "PEDESTRIAN_DIFFICULT" | "VEHICLE_DIFFICULT" | "BLOCKED";
+export type ReportChannel = "WEB" | "PWA" | "OPERATOR_PHONE" | "CAMERA" | "STAFF_OBSERVATION";
+export type ResolutionAction =
+  | "SNOW_PLOWING"
+  | "SALTING"
+  | "GRITTING"
+  | "SNOW_HAULING"
+  | "ICICLE_REMOVAL"
+  | "ROOF_SNOW_REMOVAL"
+  | "SAFETY_CORDON"
+  | "DRAIN_CLEARING";
+export type CameraCondition = "CLEAR" | "SNOW_LIGHT" | "SNOW_HEAVY" | "ICE" | "ROOF_ICE" | "FLOOD" | "TRAFFIC_JAM" | "ACCIDENT" | "OTHER";
+export type CameraStreamType = "HLS" | "MJPEG" | "SNAPSHOT" | "SIMULATED";
 
 export interface SessionUser {
   id: string;
@@ -41,6 +54,8 @@ export interface Category {
   color: string | null;
   mergeEnabled: boolean;
   dedupRadiusM: number;
+  winterOps: boolean;
+  defaultDepartmentId: string;
 }
 
 export interface GeoReference {
@@ -63,9 +78,11 @@ export interface IssueListItem {
   urgency: IssueUrgency;
   lifecycle: IssueLifecycle;
   recurrenceIndex: number;
+  mobilityImpact: MobilityImpact | null;
+  originChannel: ReportChannel;
   latitude: number;
   longitude: number;
-  category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null };
+  category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null; winterOps: boolean };
   neighbourhood: string | null;
   reportCount: number;
   supportCount: number;
@@ -95,6 +112,7 @@ export interface IssueDetail extends IssueListItem {
   description: string | null;
   addressText: string | null;
   resolutionNote: string | null;
+  resolutionActions: ResolutionAction[];
   assignedAt: string | null;
   startedAt: string | null;
   department: { id: string; name: string };
@@ -108,8 +126,15 @@ export interface IssueDetail extends IssueListItem {
     channel: string;
     wasMerged: boolean;
     mergeDistanceM: number | null;
+    camera: { id: string; code: string; name: string } | null;
   }>;
-  attachments: Array<{ id: string; kind: "REPORT" | "BEFORE" | "AFTER" | "INTERNAL"; url: string; createdAt: string }>;
+  attachments: Array<{
+    id: string;
+    kind: "REPORT" | "BEFORE" | "AFTER" | "INTERNAL";
+    source: ReportChannel | null;
+    url: string;
+    createdAt: string;
+  }>;
   history: Array<{ from: IssueStatus | null; to: IssueStatus; label: string; note: string | null; at: string; actorRole: UserRole | null }>;
   recurrenceChain: Array<{ id: string; trackingCode: string; firstReportedAt: string; resolvedAt: string | null }>;
 }
@@ -122,9 +147,6 @@ export interface TeamSuggestion {
   location: { latitude: number; longitude: number; updatedAt: string | null; ageMinutes: number | null } | null;
   distanceKm: number | null;
   etaMinutes: number | null;
-  estimatedCostTry: number | null;
-  baseDistanceKm: number | null;
-  savings: { km: number; minutes: number; costTry: number } | null;
   openTaskCount: number;
   score: number;
   recommended: boolean;
@@ -134,7 +156,7 @@ export interface TeamSuggestion {
 export interface TeamSuggestionResult {
   issue: { id: string; trackingCode: string; latitude: number; longitude: number; departmentId: string };
   suggestions: TeamSuggestion[];
-  assumptions: { roadFactor: number; avgSpeedKmh: number; costPerKmTry: number; locationTtlMinutes: number };
+  assumptions: { roadFactor: number; avgSpeedKmh: number; locationTtlMinutes: number };
 }
 
 export interface TeamItem {
@@ -264,6 +286,8 @@ export interface FieldTask {
   urgency: IssueUrgency;
   lifecycle: IssueLifecycle;
   recurrenceIndex: number;
+  mobilityImpact: MobilityImpact | null;
+  originChannel: ReportChannel;
   latitude: number;
   longitude: number;
   addressText: string | null;
@@ -272,7 +296,7 @@ export interface FieldTask {
   slaResolveDue: string | null;
   slaBreached: boolean;
   version: number;
-  category: { code: string; nameTr: string; group: CategoryGroup };
+  category: { code: string; nameTr: string; group: CategoryGroup; winterOps: boolean };
   neighbourhood: { name: string } | null;
   assignedTeam: { id: string; name: string } | null;
   geo: GeoReference;
@@ -305,4 +329,43 @@ export interface WorkOrderResult {
   issue: { id: string; trackingCode: string; status: IssueStatus; version: number; assignedTeam: { name: string } | null };
   notifiedCitizenCount: number;
   notifiedStaffCount: number;
+}
+
+export interface CameraSummary {
+  id: string;
+  code: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  headingDeg: number | null;
+  streamType: CameraStreamType;
+  streamUrl: string | null;
+  simulationProfile: string | null;
+  status: "ONLINE" | "OFFLINE" | "MAINTENANCE";
+  neighbourhood: string | null;
+  department: { id: string; name: string } | null;
+  lastCondition: CameraCondition;
+  lastConditionAt: string | null;
+  lastObservation: { at: string; condition: CameraCondition; note: string | null; observer: string } | null;
+  nearbyOpenIssues: number;
+  geo: GeoReference;
+}
+
+export interface CameraDetail extends CameraSummary {
+  observations: Array<{ id: string; condition: CameraCondition; note: string | null; issueId: string | null; at: string; observer: string }>;
+  nearbyIssues: Array<{
+    id: string;
+    trackingCode: string;
+    title: string;
+    status: IssueStatus;
+    urgency: IssueUrgency;
+    lifecycle: IssueLifecycle;
+    distanceM: number;
+  }>;
+}
+
+export interface StaffReportResult {
+  report: CreateReportResult;
+  assignment: WorkOrderResult | null;
+  assignmentSkipped: string | null;
 }

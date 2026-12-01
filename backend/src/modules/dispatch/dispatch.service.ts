@@ -16,14 +16,13 @@ import { notifyUsers } from "../notifications/notification.service.ts";
  *  - Konumu FIELD_LOCATION_TTL_MIN dakikadan yeni ve görev durumu OFF_DUTY olmayan ekip "sahada" sayılır.
  *  - Yeni bir sorun açıldığında, aynı birimin NEARBY_DISPATCH_RADIUS_KM içindeki sahadaki
  *    ekiplerine anında bildirim düşer (`notifyNearbyFieldTeams`).
- *  - Operatör "Ekip Ata" panelinde `suggestTeams` sıralamasını görür: sahadaki yakın ekipler
- *    önce; her öneride merkezden çıkışa göre tahmini km / dakika / TL tasarrufu gösterilir.
+ *  - Operatör "Ekip Ata" panelinde `suggestTeams` sıralamasını görür: sahadaki yakın ekipler önce.
+ *  - Kamera / personel raporunda konum için doğrudan `rankTeamsForPoint` kullanılır.
  */
 
 export interface DispatchAssumptions {
   roadFactor: number;
   avgSpeedKmh: number;
-  costPerKmTry: number;
   locationTtlMinutes: number;
 }
 
@@ -39,11 +38,6 @@ export interface TeamSuggestion {
   /** Tahmini yol mesafesi (km) — kuş uçuşu × yol katsayısı */
   distanceKm: number | null;
   etaMinutes: number | null;
-  estimatedCostTry: number | null;
-  /** Aynı ekip merkezden çıksaydı gidilecek yol (km) */
-  baseDistanceKm: number | null;
-  /** Merkezden çıkışa göre tasarruf */
-  savings: { km: number; minutes: number; costTry: number } | null;
   openTaskCount: number;
   score: number;
   recommended: boolean;
@@ -60,7 +54,6 @@ function assumptionsOf(ctx: ServiceContext): DispatchAssumptions {
   return {
     roadFactor: ctx.config.DISPATCH_ROAD_FACTOR,
     avgSpeedKmh: ctx.config.DISPATCH_AVG_SPEED_KMH,
-    costPerKmTry: ctx.config.DISPATCH_COST_PER_KM_TRY,
     locationTtlMinutes: ctx.config.FIELD_LOCATION_TTL_MIN,
   };
 }
@@ -102,11 +95,22 @@ export async function suggestTeams(ctx: ServiceContext, actor: Actor, issueId: s
   if (actor.role === UserRole.DEPT_MANAGER && actor.departmentId !== issue.departmentId) {
     throw forbidden("Bu iş sizin biriminize ait değil.");
   }
+  return {
+    issue,
+    suggestions: await rankTeamsForPoint(ctx, issue.departmentId, issue),
+    assumptions: assumptionsOf(ctx),
+  };
+}
 
+/**
+ * Bir nokta ve birim için ekip sıralaması (sorun henüz açılmadan da kullanılabilir — kamera raporu).
+ * Skor düşük olan önce gelir.
+ */
+export async function rankTeamsForPoint(ctx: ServiceContext, departmentId: string, point: LatLng): Promise<TeamSuggestion[]> {
   const now = ctx.now();
   const a = assumptionsOf(ctx);
   const teams = await ctx.prisma.team.findMany({
-    where: { departmentId: issue.departmentId, isActive: true },
+    where: { departmentId, isActive: true },
     include: {
       department: { select: { id: true, name: true } },
       _count: { select: { issues: { where: { status: { in: [...OPEN_STATUSES] } } } } },
@@ -125,29 +129,20 @@ export async function suggestTeams(ctx: ServiceContext, actor: Actor, issueId: s
         ? { latitude: team.baseLatitude, longitude: team.baseLongitude }
         : null;
 
-    const fieldKm = inField && current ? roadKm(current, issue, a.roadFactor) : null;
-    const baseKm = base ? roadKm(base, issue, a.roadFactor) : null;
+    const fieldKm = inField && current ? roadKm(current, point, a.roadFactor) : null;
+    const baseKm = base ? roadKm(base, point, a.roadFactor) : null;
     const distanceKm = fieldKm ?? baseKm;
     const source: DispatchSource = fieldKm !== null ? "FIELD" : baseKm !== null ? "BASE" : "UNKNOWN";
     const openTaskCount = team._count.issues;
 
-    if (source === "FIELD") reasons.push(`Sahada, soruna ~${round1(fieldKm ?? 0)} km uzaklıkta`);
+    if (source === "FIELD") reasons.push(`Sahada, ~${round1(fieldKm ?? 0)} km uzaklıkta`);
     else if (source === "BASE") reasons.push("Şantiyeden çıkış gerekir");
     else reasons.push("Konum bilgisi yok");
     if (team.dutyStatus === TeamDutyStatus.ON_TASK) reasons.push("Şu an başka bir işte");
-    if (openTaskCount > 0) reasons.push(`${openTaskCount} açık işi var`);
-    else reasons.push("Bekleyen işi yok");
+    reasons.push(openTaskCount > 0 ? `${openTaskCount} açık işi var` : "Bekleyen işi yok");
 
     const score =
       (distanceKm ?? 50) + 1.5 * openTaskCount + (team.dutyStatus === TeamDutyStatus.ON_TASK ? 1 : 0) + (inField ? 0 : 3);
-    const savings =
-      fieldKm !== null && baseKm !== null && baseKm > fieldKm
-        ? {
-            km: round1(baseKm - fieldKm),
-            minutes: Math.round(((baseKm - fieldKm) / a.avgSpeedKmh) * 60),
-            costTry: Math.round((baseKm - fieldKm) * a.costPerKmTry),
-          }
-        : null;
 
     return {
       team: { id: team.id, name: team.name, department: team.department, vehicleCode: team.vehicleCode },
@@ -163,9 +158,6 @@ export async function suggestTeams(ctx: ServiceContext, actor: Actor, issueId: s
         : null,
       distanceKm: distanceKm === null ? null : round1(distanceKm),
       etaMinutes: distanceKm === null ? null : Math.max(1, Math.round((distanceKm / a.avgSpeedKmh) * 60)),
-      estimatedCostTry: distanceKm === null ? null : Math.round(distanceKm * a.costPerKmTry),
-      baseDistanceKm: baseKm === null ? null : round1(baseKm),
-      savings,
       openTaskCount,
       score: round1(score),
       recommended: false,
@@ -176,18 +168,7 @@ export async function suggestTeams(ctx: ServiceContext, actor: Actor, issueId: s
   suggestions.sort((x, y) => x.score - y.score);
   const first = suggestions[0];
   if (first) first.recommended = true;
-
-  return {
-    issue: {
-      id: issue.id,
-      trackingCode: issue.trackingCode,
-      latitude: issue.latitude,
-      longitude: issue.longitude,
-      departmentId: issue.departmentId,
-    },
-    suggestions,
-    assumptions: a,
-  };
+  return suggestions;
 }
 
 /**

@@ -1,6 +1,6 @@
 "use client";
 
-import { AlertOctagon, Clock, Search, Users, X } from "lucide-react";
+import { AlertOctagon, Clock, Search, Snowflake, Users, Video, X } from "lucide-react";
 import { memo } from "react";
 import { CategoryIcon } from "@/components/category-icon";
 import { cn } from "@/components/ui/cn";
@@ -10,7 +10,7 @@ import { relativeTime } from "@/lib/format";
 import { GROUP_LABEL, LIFECYCLE, URGENCY } from "@/lib/issue-style";
 import type { CategoryGroup, IssueLifecycle, IssueListItem, IssueUrgency } from "@/lib/types";
 import { activeFilterCount, DEFAULT_FILTERS, toggle, type FeedFilters } from "./filters";
-import { LifecycleBadge, UrgencyBadge } from "./issue-badges";
+import { LifecycleBadge, MobilityBadge, UrgencyBadge } from "./issue-badges";
 
 const URGENCY_ORDER: IssueUrgency[] = ["CRITICAL", "HIGH", "NORMAL", "RESOLVED"];
 const LIFECYCLE_ORDER: IssueLifecycle[] = ["FIRST_TIME", "RECURRING", "RESOLVED"];
@@ -54,7 +54,13 @@ export function FeedFiltersBar({
 }: {
   filters: FeedFilters;
   onChange: (f: FeedFilters) => void;
-  counts: { urgency: Partial<Record<IssueUrgency, number>>; lifecycle: Partial<Record<IssueLifecycle, number>>; slaBreached: number };
+  counts: {
+    urgency: Partial<Record<IssueUrgency, number>>;
+    lifecycle: Partial<Record<IssueLifecycle, number>>;
+    slaBreached: number;
+    winter: number;
+    staff: number;
+  };
 }) {
   const active = activeFilterCount(filters);
   return (
@@ -112,6 +118,22 @@ export function FeedFiltersBar({
       <div>
         <p className="mb-1.5 text-[11px] font-semibold uppercase tracking-wide text-muted">Kategori</p>
         <div className="flex flex-wrap gap-1.5">
+          <Chip
+            active={filters.winterOnly}
+            color="#2563eb"
+            count={counts.winter}
+            onClick={() => onChange({ ...filters, winterOnly: !filters.winterOnly })}
+          >
+            <Snowflake className="size-3.5" /> Kış operasyonu
+          </Chip>
+          <Chip
+            active={filters.staffOnly}
+            color="var(--accent)"
+            count={counts.staff}
+            onClick={() => onChange({ ...filters, staffOnly: !filters.staffOnly })}
+          >
+            <Video className="size-3.5" /> Kamera / merkez
+          </Chip>
           {GROUPS.map((g) => (
             <Chip key={g} active={filters.groups.includes(g)} onClick={() => onChange({ ...filters, groups: toggle(filters.groups, g) })}>
               <CategoryIcon group={g} className="size-3.5" />
@@ -180,6 +202,12 @@ const FeedRow = memo(function FeedRow({
           <span className="mt-1.5 flex flex-wrap items-center gap-1.5">
             <UrgencyBadge urgency={issue.urgency} />
             {issue.lifecycle !== "RESOLVED" && <LifecycleBadge lifecycle={issue.lifecycle} />}
+            {issue.mobilityImpact && issue.urgency !== "RESOLVED" && <MobilityBadge impact={issue.mobilityImpact} short />}
+            {issue.originChannel === "CAMERA" && (
+              <span className="inline-flex items-center text-accent" title="Kamera izleme merkezinden raporlandı">
+                <Video className="size-3.5" />
+              </span>
+            )}
             {issue.reportCount > 1 && (
               <span className="inline-flex items-center gap-0.5 text-[11px] font-medium text-fg-2" title="Birleştirilen bildirim sayısı">
                 <Users className="size-3" /> {issue.reportCount}

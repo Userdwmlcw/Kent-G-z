@@ -1,4 +1,14 @@
-import type { BlindSpotLevel, CategoryGroup, IssueLifecycle, IssueUrgency, TeamDutyStatus } from "./types";
+import type {
+  BlindSpotLevel,
+  CameraCondition,
+  CategoryGroup,
+  IssueLifecycle,
+  IssueUrgency,
+  MobilityImpact,
+  ReportChannel,
+  ResolutionAction,
+  TeamDutyStatus,
+} from "./types";
 
 /**
  * Harita sembolojisi
@@ -48,7 +58,7 @@ export const CITIZEN_TILES: CitizenCategoryTile[] = [
   { key: "waste", label: "Atık / Temizlik", hint: "Taşan konteyner, moloz dökümü", groups: ["WASTE"], icon: "trash" },
   { key: "infra", label: "Su / Altyapı", hint: "Su patlağı, kanalizasyon, rögar", groups: ["INFRASTRUCTURE"], icon: "droplets" },
   { key: "park", label: "Park / Aydınlatma", hint: "Sokak lambası, oyun alanı, kablo", groups: ["LIGHTING", "PARKS"], icon: "lamp" },
-  { key: "weather", label: "Kar / Buz / Su baskını", hint: "Buzlanma, saçak buzu, devrilen ağaç", groups: ["WEATHER"], icon: "snow" },
+  { key: "weather", label: "Kar / Buz / Çatı buzu", hint: "Kar birikimi, buzlanma, çatıdaki buz kütlesi, su baskını", groups: ["WEATHER"], icon: "snow" },
 ];
 
 export const GROUP_LABEL: Record<CategoryGroup, string> = {
@@ -59,4 +69,72 @@ export const GROUP_LABEL: Record<CategoryGroup, string> = {
   PARKS: "Park",
   WEATHER: "Meteorolojik",
   OTHER: "Diğer",
+};
+
+/** Kış koşullarında ulaşım etkisi */
+export const MOBILITY: Record<MobilityImpact, { label: string; short: string; cssVar: string }> = {
+  SLOWED: { label: "Ulaşım yavaşladı", short: "Yavaş", cssVar: "var(--warning)" },
+  PEDESTRIAN_DIFFICULT: { label: "Yaya geçişi zor / tehlikeli", short: "Yaya zor", cssVar: "var(--high)" },
+  VEHICLE_DIFFICULT: { label: "Araç geçişi zor", short: "Araç zor", cssVar: "var(--high)" },
+  BLOCKED: { label: "Yol / geçiş kapandı", short: "Kapalı", cssVar: "var(--critical)" },
+};
+export const MOBILITY_ORDER: MobilityImpact[] = ["SLOWED", "PEDESTRIAN_DIFFICULT", "VEHICLE_DIFFICULT", "BLOCKED"];
+
+/** Saha ekibinin işaretlediği müdahaleler */
+export const ACTIONS: Record<ResolutionAction, string> = {
+  SNOW_PLOWING: "Kar küreme",
+  SALTING: "Tuzlama",
+  GRITTING: "Kum / mıcır serpme",
+  SNOW_HAULING: "Kar yükleme / taşıma",
+  ICICLE_REMOVAL: "Saçak buzu kırma",
+  ROOF_SNOW_REMOVAL: "Çatıdan kar / buz indirme",
+  SAFETY_CORDON: "Güvenlik şeridi çekildi",
+  DRAIN_CLEARING: "Yağmur ızgarası açıldı",
+};
+
+/** Kategoriye göre önerilen müdahaleler (çatı / buz / kar) */
+export function actionsForCategory(code: string): ResolutionAction[] {
+  if (code.includes("ROOF") || code.includes("ICICLE")) return ["SAFETY_CORDON", "ICICLE_REMOVAL", "ROOF_SNOW_REMOVAL"];
+  if (code.includes("ICE")) return ["SALTING", "GRITTING", "SNOW_PLOWING"];
+  return ["SNOW_PLOWING", "SALTING", "GRITTING", "SNOW_HAULING"];
+}
+
+export const CHANNEL: Record<ReportChannel, { label: string; staff: boolean }> = {
+  WEB: { label: "Vatandaş", staff: false },
+  PWA: { label: "Vatandaş (mobil)", staff: false },
+  OPERATOR_PHONE: { label: "Telefon", staff: true },
+  CAMERA: { label: "Kamera izleme", staff: true },
+  STAFF_OBSERVATION: { label: "Merkez gözlemi", staff: true },
+};
+
+export const CAMERA_CONDITION: Record<CameraCondition, { label: string; color: string }> = {
+  CLEAR: { label: "Normal", color: "#64748b" },
+  SNOW_LIGHT: { label: "Hafif kar", color: "#38bdf8" },
+  SNOW_HEAVY: { label: "Yoğun kar birikimi", color: "#2563eb" },
+  ICE: { label: "Buzlanma", color: "#0891b2" },
+  ROOF_ICE: { label: "Çatı / saçak buzu", color: "#7c3aed" },
+  FLOOD: { label: "Su birikintisi", color: "#1d4ed8" },
+  TRAFFIC_JAM: { label: "Trafik yoğun", color: "#ea580c" },
+  ACCIDENT: { label: "Kaza", color: "#dc2626" },
+  OTHER: { label: "Diğer", color: "#475569" },
+};
+export const CAMERA_CONDITION_ORDER: CameraCondition[] = [
+  "CLEAR",
+  "SNOW_LIGHT",
+  "SNOW_HEAVY",
+  "ICE",
+  "ROOF_ICE",
+  "FLOOD",
+  "TRAFFIC_JAM",
+  "ACCIDENT",
+  "OTHER",
+];
+
+/** Kamera durumundan önerilen kategori kodu (rapor formunu ön doldurmak için) */
+export const CONDITION_CATEGORY: Partial<Record<CameraCondition, string>> = {
+  SNOW_HEAVY: "WEATHER.SNOW_ACCUMULATION",
+  SNOW_LIGHT: "WEATHER.SNOW_ACCUMULATION",
+  ICE: "WEATHER.ICE",
+  ROOF_ICE: "WEATHER.ROOF_ICE",
+  FLOOD: "WEATHER.FLOOD",
 };

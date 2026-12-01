@@ -92,7 +92,11 @@ Doğrulama hatalarında `error.details` alan bazlı ayrıntıları içerir. Hata
 | GET | `/issues` | personel | Komuta haritası/akış: açık işler + son N günde çözülenler, `lifecycle` ve `urgency` alanlarıyla |
 | GET | `/issues/:id` | personel, atanan ekip | Ayrıntı: fotoğraflar, açıklamalar, tarihçe, kronik nokta zinciri, koordinat (ondalık + DMS + Google Maps bağlantıları) |
 | GET | `/teams` | personel | Ekipler: görev durumu, sahadaki son konum, açık iş sayısı |
-| GET | `/work-orders/:issueId/team-suggestions` | operatör, birim yön., yönetici | **Saha öncelikli** ekip önerileri ve merkezden çıkışa göre km/dk/TL tasarrufu |
+| GET | `/work-orders/:issueId/team-suggestions` | operatör, birim yön., yönetici | **Saha öncelikli** ekip önerileri (mesafe, varış süresi, iş yükü) |
+| GET | `/cameras` · `/cameras/:id` | personel | Kent kameraları: son gözlem, görüş alanındaki (300 m) açık işler, gözlem geçmişi |
+| POST | `/cameras/:id/observations` | operatör, birim yön., yönetici | Anlık gözlem (normal / kar / buz / çatı buzu / trafik…); kameranın son durumunu günceller |
+| POST | `/operations/reports` | operatör, birim yön., yönetici | **Merkez raporu**: kameradan veya doğrudan gözlemle sorun açar (JSON veya multipart + kamera karesi); `assignTeamId` verilirse aynı adımda saha ekibine gönderir |
+| GET | `/dispatch/rank?categoryId&latitude&longitude` | operatör, birim yön., yönetici | Henüz açılmamış rapor için ekip sıralaması |
 | GET | `/field/me` · POST `/field/location` · POST `/field/duty` | saha | Ekip durumu, canlı konum, vardiya (AVAILABLE / OFF_DUTY) |
 | GET | `/auth/me` | oturum | Kullanıcı bilgisi ve ekip üyelikleri |
 | POST | `/reports/check-duplicates` | oturum | Gönderim öncesi yakındaki açık kayıtlar |
@@ -177,9 +181,18 @@ Her komut satırı `FOR UPDATE` ile kilitler ve `version` alanıyla iyimser kili
 
 - `updateFieldLocation`: saha uygulamasından gelen konum, personelin üyesi olduğu ekip(ler)e yazılır. Vardiya dışındaki ekip konum gönderirse "sahada" sayılır.
 - `notifyNearbyFieldTeams`: yeni açılan sorun, aynı birimin `NEARBY_DISPATCH_RADIUS_KM` (varsayılan 3 km) içindeki sahadaki ekiplerine anında bildirilir. Bildirimde koordinat ve yol tarifi bağlantısı bulunur. `createOrMergeReport` yanıtındaki `nearbyFieldStaffNotified` alanı kaç kişiye gittiğini söyler.
-- `suggestTeams`: skor = `mesafe(km) + 1,5 × açık iş + (ON_TASK ? 1 : 0) + (sahada değil ? 3 : 0)`. Mesafe sahadaki ekip için son konumdan, diğerleri için şantiyeden kuş uçuşu × `DISPATCH_ROAD_FACTOR` olarak hesaplanır. Her öneride merkezden çıkışa göre km / dakika / TL tasarrufu döner. Hız ve km maliyeti `.env` dosyasından ayarlanır, varsayımdır.
+- `suggestTeams`: skor = `mesafe(km) + 1,5 × açık iş + (ON_TASK ? 1 : 0) + (sahada değil ? 3 : 0)`. Mesafe sahadaki ekip için son konumdan, diğerleri için şantiyeden kuş uçuşu × `DISPATCH_ROAD_FACTOR` olarak hesaplanır. Kartta mesafe ve tahmini varış süresi (`DISPATCH_AVG_SPEED_KMH`) gösterilir.
 - Konum `FIELD_LOCATION_TTL_MIN` (45 dk) dakikadan eskiyse ekip sahada sayılmaz.
 - İşe başlayan ekip otomatik `ON_TASK`, işi kapatıp elinde başka iş kalmayan ekip `AVAILABLE` olur.
+
+### Kış operasyonu ve kamera izleme
+
+- `categories.winter_ops`: kar birikimi, kapanan yol, buzlanma, çatı kar/buz kütlesi, saçak buzu. Bu kategorilerde:
+  - bildirimde `mobilityImpact` (SLOWED / PEDESTRIAN_DIFFICULT / VEHICLE_DIFFICULT / BLOCKED) alınır ve öncelik puanına 3–10 eklenir; birleşmede en ağır etki geçerli olur,
+  - iş kapatılırken `actions` (SNOW_PLOWING, SALTING, GRITTING, SNOW_HAULING, ICICLE_REMOVAL, ROOF_SNOW_REMOVAL, SAFETY_CORDON, DRAIN_CLEARING) zorunludur ve `issues.resolution_actions` alanına yazılır.
+- `createStaffReport` (`src/modules/operations/operations.service.ts`): merkez personelinin raporu `createOrMergeReport` ile aynı algoritmadan geçer. Kanal `CAMERA` veya `STAFF_OBSERVATION` olur, saatlik kotadan muaftır. Kameradan geldiyse kamera gözlemi yazılır ve sorunla ilişkilendirilir. `assignTeamId` verilirse iş aynı adımda atanır; birleşilen kayıt zaten o ekipteyse atama atlanır ve nedeni döner.
+- `issues.origin_channel` kaydı ilk açan kanalı (vatandaş / kamera / merkez) saklar; `reports.camera_id` kanıtın hangi kameradan geldiğini gösterir.
+- `cameras` + `camera_observations`: yayın türü (HLS / MJPEG / SNAPSHOT / SIMULATED), son durum ve gözlem geçmişi. Seed'de Erzurum'un 12 noktasında simülasyon kameraları var.
 
 ## Veritabanı notları
 
