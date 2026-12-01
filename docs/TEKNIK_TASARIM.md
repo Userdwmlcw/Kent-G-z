@@ -1,4 +1,6 @@
-# KentGöz — Teknik Tasarım Dokümanı (v1.1)
+# KentGöz — Teknik Tasarım Dokümanı (v1.2)
+
+> **v1.2 değişikliği (Aşama 3):** Frontend **Next.js 16 (App Router)** ile yazıldı. Harita **Google Maps JavaScript API** (`@vis.gl/react-google-maps`, Advanced Markers + MarkerClusterer); ısı haritası ve kör nokta altıgenleri **deck.gl** ile Google Maps üzerine çizilir. Yeni özellik: **saha öncelikli ekip yönlendirme** (ekip canlı konumu, yakındaki yeni işin sahadaki ekibe anında iletilmesi, merkezden çıkışa göre maliyet tasarrufu). Harita sembolojisi: ilk kez = mavi, tekrar eden = mor, çözüldü = yeşil; kritik/yüksek aciliyet = kırmızı/turuncu halka. Ayrıntılar `frontend/README.md` ve `backend/README.md` dosyalarında.
 
 > **v1.1 değişikliği (Aşama 2):** Backend, Python/FastAPI yerine **Node.js 22 + TypeScript (strict) + Fastify + Prisma 7** ile uygulanmıştır. Tek dil (TypeScript) hem frontend hem backend'de tip paylaşımını kolaylaştırır. Mekânsal sorgular PostGIS'te, H3 ızgarası `h3-js` ile, istatistiksel analizler TypeScript analitik motorunda çalışır. Şemanın tek doğruluk kaynağı `backend/prisma/schema.prisma` dosyasıdır; Bölüm 3 bu şemanın özetidir. Pilot kent: **Erzurum**.
 
@@ -24,8 +26,8 @@ KentGöz; vatandaşların altyapı, atık, karayolu, aydınlatma ve meteorolojik
 ### Teknoloji Yığını ve Gerekçesi
 | Katman | Seçim | Neden |
 |---|---|---|
-| Frontend | **React 18 + TypeScript + Vite**, Tailwind CSS, shadcn/ui | Tip güvenliği, hızlı geliştirme, profesyonel UI bileşenleri |
-| Harita | **MapLibre GL JS** (+ deck.gl `H3HexagonLayer`, `HeatmapLayer`) | Binlerce noktayı WebGL ile akıcı çizer, ücretsiz/OSM tabanlı |
+| Frontend | **Next.js 16 + React 19 + TypeScript**, Tailwind CSS 4 | Tip güvenliği, App Router, statik prerender; harita bileşenleri `ssr: false` ile yalnızca istemcide |
+| Harita | **Google Maps JavaScript API** (Advanced Markers, MarkerClusterer) + deck.gl `HeatmapLayer` / `GeoJsonLayer` | Kurumların alışık olduğu altlık, Google Haritalar'a doğrudan koordinat/yol tarifi aktarımı; WebGL ile akıcı katmanlar |
 | Grafik | Apache ECharts (veya Recharts) | Zaman serisi, takvim ısı haritası, dağılım grafikleri |
 | Sunucu durumu | TanStack Query, Zustand | Önbellek, yeniden deneme, basit global durum |
 | Backend | **Node.js 22 + TypeScript (strict) + Fastify 5** | Tek dil, yüksek performans, şema tabanlı doğrulama (Zod) |

@@ -8,6 +8,8 @@ import { ok } from "./lib/api-response.ts";
 import type { ServiceContext } from "./lib/service-context.ts";
 import { analyticsRoutes } from "./modules/analytics/analytics.routes.ts";
 import { authRoutes } from "./modules/auth/auth.routes.ts";
+import { dispatchRoutes } from "./modules/dispatch/dispatch.routes.ts";
+import { issueRoutes } from "./modules/issues/issue.routes.ts";
 import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { notificationRoutes } from "./modules/notifications/notification.routes.ts";
 import { reportRoutes } from "./modules/reports/report.routes.ts";
@@ -68,6 +70,8 @@ export async function buildApp({ config, ctx, logger = true }: BuildAppOptions):
     async (api) => {
       await authRoutes(api, ctx);
       await reportRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
+      await issueRoutes(api, ctx);
+      await dispatchRoutes(api, ctx);
       await analyticsRoutes(api, ctx);
       await workOrderRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await notificationRoutes(api, ctx);

@@ -36,7 +36,9 @@ import {
   CATEGORIES,
   CRITICAL_FACILITIES,
   DEPARTMENTS,
+  DEPOTS,
   DISTRICTS,
+  FIELD_POSITIONS,
   FIRST_NAMES,
   HEAVY_RAIN_DAYS_AGO,
   LAST_NAMES,
@@ -245,13 +247,25 @@ async function main(): Promise<void> {
   const citizenIds = Array.from({ length: 30 }, (_, i) => addUser(`vatandas${i + 1}@kentgoz.test`, UserRole.CITIZEN));
   await prisma.user.createMany({ data: users });
   await prisma.team.createMany({
-    data: teams.map((t) => ({
-      id: t.id,
-      departmentId: must(departmentIds.get(t.department)),
-      name: t.name,
-      districtId: t.district ? must(districtIds.get(t.district)) : null,
-      vehicleCode: t.vehicleCode,
-    })),
+    data: teams.map((t) => {
+      const depot = DEPOTS[t.department];
+      const field = FIELD_POSITIONS[t.name];
+      return {
+        id: t.id,
+        departmentId: must(departmentIds.get(t.department)),
+        name: t.name,
+        districtId: t.district ? must(districtIds.get(t.district)) : null,
+        vehicleCode: t.vehicleCode,
+        baseLatitude: depot?.latitude ?? null,
+        baseLongitude: depot?.longitude ?? null,
+        dutyStatus: field?.status ?? "OFF_DUTY",
+        dutyChangedAt: field ? new Date(now.getTime() - 2 * HOUR) : null,
+        lastLatitude: field?.latitude ?? null,
+        lastLongitude: field?.longitude ?? null,
+        lastLocationAccuracyM: field ? 12 : null,
+        lastLocationAt: field ? new Date(now.getTime() - randInt(1, 6) * 60_000) : null,
+      };
+    }),
   });
   await prisma.teamMember.createMany({ data: teamMembers });
 
@@ -338,6 +352,7 @@ async function main(): Promise<void> {
         recurrenceOf: scenario.chain ? previous : null,
         mustResolveBefore: nextStart,
         description: scenario.label,
+        forceOpen: scenario.lastOpen === true && nextDaysAgo === undefined,
       });
     }
   }
@@ -426,6 +441,7 @@ interface PlanInput {
   mustResolveBefore: Date | null;
   description: string | null;
   rejectChance?: number;
+  forceOpen?: boolean;
 }
 
 class IssueBuilder {
@@ -478,7 +494,7 @@ class IssueBuilder {
     if (input.mustResolveBefore && resolvedAt >= input.mustResolveBefore) {
       resolvedAt = new Date(Math.max(reportedAt.getTime() + HOUR, input.mustResolveBefore.getTime() - randInt(6, 30) * HOUR));
     }
-    if (resolvedAt > now) resolvedAt = null;
+    if (resolvedAt > now || input.forceOpen) resolvedAt = null;
 
     const rejected = rand() < (input.rejectChance ?? 0);
     const departmentId = must(this.deps.departmentIds.get(category.department));

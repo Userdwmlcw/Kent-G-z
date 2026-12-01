@@ -9,18 +9,7 @@ export interface ServiceContext {
   prisma: PrismaClient;
   storage: StorageDriver;
   events: DomainEventBus;
-  config: Pick<
-    AppConfig,
-    | "CITY_BBOX_MIN_LAT"
-    | "CITY_BBOX_MAX_LAT"
-    | "CITY_BBOX_MIN_LNG"
-    | "CITY_BBOX_MAX_LNG"
-    | "DEFAULT_DEDUP_RADIUS_M"
-    | "RECURRENCE_WINDOW_DAYS"
-    | "MAX_LOCATION_ACCURACY_M"
-    | "CRITICAL_FACILITY_RADIUS_M"
-    | "REPORTS_PER_USER_PER_HOUR"
-  >;
+  config: AppConfig;
   now: () => Date;
 }
 

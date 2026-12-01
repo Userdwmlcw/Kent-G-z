@@ -11,7 +11,7 @@ const envSchema = z.object({
   DATABASE_URL: z.string().url(),
   JWT_SECRET: z.string().min(32, "JWT_SECRET en az 32 karakter olmalı"),
   JWT_ACCESS_TTL: z.string().default("15m"),
-  CORS_ORIGINS: z.string().default("http://localhost:5173"),
+  CORS_ORIGINS: z.string().default("http://localhost:3001"),
   UPLOAD_DIR: z.string().default("./storage/uploads"),
   MAX_UPLOAD_MB: numberFromEnv(8),
   MAX_PHOTOS_PER_REQUEST: numberFromEnv(5),
@@ -29,6 +29,20 @@ const envSchema = z.object({
   MAX_LOCATION_ACCURACY_M: numberFromEnv(100),
   CRITICAL_FACILITY_RADIUS_M: numberFromEnv(150),
   REPORTS_PER_USER_PER_HOUR: numberFromEnv(10),
+
+  /** Geliştirme/demo: yeni vatandaş kayıtlarında e-postayı doğrulanmış say (e-posta servisi gelene kadar) */
+  AUTO_VERIFY_EMAIL: z.stringbool().default(false),
+
+  /** Saha yönlendirme: konum bu kadar dakikadan eskiyse ekip "sahada" sayılmaz */
+  FIELD_LOCATION_TTL_MIN: numberFromEnv(45),
+  /** Yeni sorun bu yarıçap içindeki sahadaki ekiplere anında iletilir (km) */
+  NEARBY_DISPATCH_RADIUS_KM: numberFromEnv(3),
+  /** Kuş uçuşu mesafeyi yol mesafesine çeviren katsayı */
+  DISPATCH_ROAD_FACTOR: numberFromEnv(1.35),
+  /** Kent içi ortalama ekip aracı hızı (km/sa) */
+  DISPATCH_AVG_SPEED_KMH: numberFromEnv(25),
+  /** Araç başına km maliyeti (TL) — yakıt + amortisman + personel; varsayım, belediye verisiyle güncellenmeli */
+  DISPATCH_COST_PER_KM_TRY: numberFromEnv(15),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

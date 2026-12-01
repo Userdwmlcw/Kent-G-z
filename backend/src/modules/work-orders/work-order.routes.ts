@@ -7,6 +7,7 @@ import { readMultipart } from "../../lib/multipart.ts";
 import type { ServiceContext } from "../../lib/service-context.ts";
 import { requireRoles } from "../../plugins/auth.ts";
 import { OPEN_STATUSES } from "../issues/issue-status.ts";
+import { geoReference, lifecycleOf, urgencyOf } from "../issues/issue-presenter.ts";
 import { assignAndResolveWorkOrder } from "./work-order.service.ts";
 
 const params = z.object({ issueId: z.uuid() });
@@ -105,20 +106,36 @@ export async function workOrderRoutes(app: FastifyInstance, ctx: ServiceContext,
           id: true,
           trackingCode: true,
           title: true,
+          description: true,
           status: true,
           priority: true,
           priorityScore: true,
+          recurrenceIndex: true,
           latitude: true,
           longitude: true,
           addressText: true,
           reportCount: true,
+          assignedAt: true,
           slaResolveDue: true,
           version: true,
-          category: { select: { code: true, nameTr: true } },
+          category: { select: { code: true, nameTr: true, group: true } },
+          neighbourhood: { select: { name: true } },
           assignedTeam: { select: { id: true, name: true } },
+          attachments: { where: { kind: "REPORT" }, take: 3, select: { storageKey: true } },
         },
       });
-      return ok({ items });
+      const now = ctx.now();
+      return ok({
+        items: items.map(({ attachments, ...i }) => ({
+          ...i,
+          priorityScore: i.priorityScore.toNumber(),
+          lifecycle: lifecycleOf(i.status, i.recurrenceIndex),
+          urgency: urgencyOf(i.priority, i.status),
+          slaBreached: i.slaResolveDue !== null && i.slaResolveDue < now,
+          geo: geoReference(i.latitude, i.longitude),
+          photoUrls: attachments.map((a) => ctx.storage.publicUrl(a.storageKey)),
+        })),
+      });
     },
   );
 }

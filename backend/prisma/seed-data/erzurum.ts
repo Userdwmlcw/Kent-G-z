@@ -73,7 +73,7 @@ export interface FacilitySeed {
 export const CRITICAL_FACILITIES: FacilitySeed[] = [
   { type: "HOSPITAL", name: "Atatürk Üniversitesi Araştırma Hastanesi", latitude: 39.9017, longitude: 41.2483 },
   { type: "HOSPITAL", name: "Bölge Eğitim ve Araştırma Hastanesi", latitude: 39.9125, longitude: 41.2622 },
-  { type: "HOSPITAL", name: "Erzurum Şehir Hastanesi", latitude: 39.8748, longitude: 41.2390 },
+  { type: "HOSPITAL", name: "Erzurum Şehir Hastanesi", latitude: 39.8895, longitude: 41.2425 },
   { type: "SCHOOL", name: "Erzurum Lisesi", latitude: 39.9076, longitude: 41.2774 },
   { type: "SCHOOL", name: "Dadaşkent İlkokulu", latitude: 39.9188, longitude: 41.2248 },
   { type: "SCHOOL", name: "Yenişehir Ortaokulu", latitude: 39.8912, longitude: 41.2498 },
@@ -167,6 +167,8 @@ export interface ScenarioSeed {
   /** true: tüm olaylar aynı noktada çözülüp tekrar eden zincir */
   chain: boolean;
   reportsPerIssue: [number, number];
+  /** Zincirin son olayı hâlâ açık (komuta ekranında "tekrar eden" iş olarak görünür) */
+  lastOpen?: boolean;
 }
 
 export const SCENARIOS: ScenarioSeed[] = [
@@ -174,12 +176,13 @@ export const SCENARIOS: ScenarioSeed[] = [
     key: "gar-flood",
     label: "Gar Kavşağı altgeçidi — yağış sonrası tekrarlayan su baskını",
     category: "WEATHER.FLOOD",
-    center: { latitude: 39.9183, longitude: 41.2702 },
+    center: { latitude: 39.919, longitude: 41.2697 },
     spreadM: 15,
     daysAgo: [110, 75, 40, 6],
     delayFactor: 1.6,
     chain: true,
     reportsPerIssue: [6, 14],
+    lastOpen: true,
   },
   {
     key: "cumhuriyet-potholes",
@@ -224,6 +227,7 @@ export const SCENARIOS: ScenarioSeed[] = [
     delayFactor: 1.1,
     chain: true,
     reportsPerIssue: [2, 6],
+    lastOpen: true,
   },
   {
     key: "kayakyolu-ice",
@@ -284,3 +288,30 @@ export const LAST_NAMES = [
   "Yılmaz", "Kaya", "Demir", "Çelik", "Şahin", "Yıldız", "Aydın", "Öztürk", "Arslan", "Doğan",
   "Kılıç", "Aslan", "Çetin", "Kara", "Koç", "Kurt", "Özdemir", "Polat", "Tekin", "Erdem",
 ];
+
+/**
+ * Birimlerin şantiye / garaj konumları (yaklaşık). "Merkezden çıkış" maliyeti bu noktalardan hesaplanır.
+ */
+export const DEPOTS: Record<string, { latitude: number; longitude: number }> = {
+  FEN: { latitude: 39.9405, longitude: 41.2475 },
+  ESKI: { latitude: 39.929, longitude: 41.258 },
+  TEMIZLIK: { latitude: 39.945, longitude: 41.23 },
+  AYDINLATMA: { latitude: 39.933, longitude: 41.265 },
+  ULASIM: { latitude: 39.927, longitude: 41.247 },
+  PARK: { latitude: 39.899, longitude: 41.23 },
+  AFET: { latitude: 39.938, longitude: 41.26 },
+};
+
+/**
+ * Demo anında sahada olan ekipler ve son konumları. Diğer ekipler vardiya dışıdır (merkezde).
+ * Konumlar FIELD_LOCATION_TTL_MIN (varsayılan 45 dk) sonra bayatlar; `npm run demo:field` tazeler.
+ */
+export const FIELD_POSITIONS: Record<string, { status: "AVAILABLE" | "ON_TASK"; latitude: number; longitude: number }> = {
+  "Asfalt Ekibi 1": { status: "AVAILABLE", latitude: 39.9075, longitude: 41.2705 },
+  "Asfalt Ekibi 2": { status: "ON_TASK", latitude: 39.887, longitude: 41.265 },
+  "Su Arıza Ekibi": { status: "AVAILABLE", latitude: 39.895, longitude: 41.253 },
+  "Çöp Toplama — Merkez": { status: "AVAILABLE", latitude: 39.904, longitude: 41.281 },
+  "Aydınlatma Bakım Ekibi": { status: "AVAILABLE", latitude: 39.915, longitude: 41.235 },
+  "Karla Mücadele Ekibi 1": { status: "AVAILABLE", latitude: 39.908, longitude: 41.273 },
+  "Karla Mücadele Ekibi 2": { status: "ON_TASK", latitude: 39.886, longitude: 41.27 },
+};

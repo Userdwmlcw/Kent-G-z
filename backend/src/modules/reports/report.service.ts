@@ -17,6 +17,7 @@ import { computePriority, isMoreUrgent, type PriorityBreakdown } from "../issues
 import { computeSlaDueDates, DEFAULT_SLA } from "../issues/sla.ts";
 import type { IncomingFile } from "../media/image-processing.ts";
 import { discardPhotos, storePhotos, type StoredPhoto } from "../media/photo-store.ts";
+import { notifyNearbyFieldTeams } from "../dispatch/dispatch.service.ts";
 import { notifyUsers } from "../notifications/notification.service.ts";
 
 // ─────────────────────────────────────────────────────────────
@@ -74,6 +75,8 @@ export interface CreateOrMergeResult {
   } | null;
   priorityBreakdown: PriorityBreakdown | null;
   photoCount: number;
+  /** Yeni kayıt, yakındaki kaç sahadaki ekip personeline anında iletildi */
+  nearbyFieldStaffNotified: number;
 }
 
 interface NearbyIssueRow {
@@ -332,6 +335,7 @@ export async function createOrMergeReport(
         recurrence: null,
         priorityBreakdown: null,
         photoCount: previous._count.attachments,
+        nearbyFieldStaffNotified: 0,
       };
     }
   }
@@ -386,6 +390,7 @@ export async function createOrMergeReport(
               recurrence: null,
               priorityBreakdown: null,
               photoCount: 0,
+              nearbyFieldStaffNotified: 0,
             };
           }
 
@@ -493,6 +498,7 @@ export async function createOrMergeReport(
             recurrence: null,
             priorityBreakdown: priority.breakdown,
             photoCount: photos.length,
+            nearbyFieldStaffNotified: 0,
           };
         }
 
@@ -551,7 +557,7 @@ export async function createOrMergeReport(
             lastReportedAt: now,
             ...due,
           },
-          select: { ...issueSummarySelect, departmentId: true, categoryId: true },
+          select: { ...issueSummarySelect, departmentId: true, categoryId: true, title: true },
         });
 
         const report = await tx.report.create({
@@ -601,6 +607,19 @@ export async function createOrMergeReport(
           payload: { issueId: issue.id, trackingCode: issue.trackingCode, reportId: report.id },
         });
 
+        // Saha öncelikli yönlendirme: yakındaki sahadaki ekiplere anında ilet
+        const nearbyStaff = await notifyNearbyFieldTeams(ctx, tx, {
+          id: issue.id,
+          trackingCode: issue.trackingCode,
+          title: issue.title,
+          latitude: issue.latitude,
+          longitude: issue.longitude,
+          departmentId: issue.departmentId,
+        });
+        if (nearbyStaff.length > 0) {
+          events.add("notification.created", { userIds: nearbyStaff, type: NotificationType.NEARBY_ISSUE, issueId: issue.id });
+        }
+
         events.add("issue.created", {
           issueId: issue.id,
           trackingCode: issue.trackingCode,
@@ -628,6 +647,7 @@ export async function createOrMergeReport(
             : null,
           priorityBreakdown: priority.breakdown,
           photoCount: photos.length,
+          nearbyFieldStaffNotified: nearbyStaff.length,
         };
       },
       { isolationLevel: Prisma.TransactionIsolationLevel.ReadCommitted, timeout: 15_000, maxWait: 10_000 },

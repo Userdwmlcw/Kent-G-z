@@ -91,6 +91,14 @@ enum NotificationType {
   ISSUE_RESOLVED
   SLA_BREACHED
   WEATHER_ALERT
+  NEARBY_ISSUE // sahadaki ekibe: yakınınızda yeni sorun
+}
+
+/// Saha ekibinin anlık görev durumu (öncelikli yönlendirme için)
+enum TeamDutyStatus {
+  OFF_DUTY // vardiya dışı / merkezde
+  AVAILABLE // sahada, yeni iş alabilir
+  ON_TASK // sahada, bir işte çalışıyor
 }
 
 enum FacilityType {
@@ -199,16 +207,28 @@ model Department {
 
 /// Saha ekipleri
 model Team {
-  id           String   @id @default(uuid(7)) @db.Uuid
-  departmentId String   @map("department_id") @db.Uuid
-  name         String   @db.VarChar(120)
+  id           String  @id @default(uuid(7)) @db.Uuid
+  departmentId String  @map("department_id") @db.Uuid
+  name         String  @db.VarChar(120)
   /// Ekibin birincil hizmet bölgesi (ilçe). NULL = tüm kent.
-  districtId   String?  @map("district_id") @db.Uuid
+  districtId   String? @map("district_id") @db.Uuid
   /// Ekip tarafından kullanılan araç plakası vb.
-  vehicleCode  String?  @map("vehicle_code") @db.VarChar(32)
-  isActive     Boolean  @default(true) @map("is_active")
-  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
-  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+  vehicleCode  String? @map("vehicle_code") @db.VarChar(32)
+  isActive     Boolean @default(true) @map("is_active")
+
+  /// Ekibin bağlı olduğu şantiye / garaj (merkezden çıkış maliyeti bu noktaya göre hesaplanır)
+  baseLatitude  Float? @map("base_latitude")
+  baseLongitude Float? @map("base_longitude")
+
+  /// Sahadaki ekibin son bildirdiği konum (saha uygulamasından periyodik olarak gelir)
+  dutyStatus            TeamDutyStatus @default(OFF_DUTY) @map("duty_status")
+  dutyChangedAt         DateTime?      @map("duty_changed_at") @db.Timestamptz(3)
+  lastLatitude          Float?         @map("last_latitude")
+  lastLongitude         Float?         @map("last_longitude")
+  lastLocationAccuracyM Float?         @map("last_location_accuracy_m") @db.Real
+  lastLocationAt        DateTime?      @map("last_location_at") @db.Timestamptz(3)
+  createdAt             DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt             DateTime       @updatedAt @map("updated_at") @db.Timestamptz(3)
 
   department  Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
   district    District?    @relation(fields: [districtId], references: [id], onDelete: SetNull)
@@ -217,6 +237,7 @@ model Team {
   assignments Assignment[]
 
   @@unique([departmentId, name])
+  @@index([departmentId, dutyStatus])
   @@map("teams")
 }
 

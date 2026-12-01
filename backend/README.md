@@ -35,6 +35,7 @@ npm run dev
 | `npm run db:migrate` | Şema değişikliğinden yeni migration üretir |
 | `npm run db:deploy` | Migration'ları uygular |
 | `npm run db:seed` | Erzurum pilot verisini yükler (**mevcut veriyi siler**) |
+| `npm run demo:field` | Sahadaki ekiplerin konum zamanını tazeler (seed'den 45 dk sonra sunum öncesi) |
 
 Testler `TEST_DATABASE_URL` (varsayılan `postgresql://postgres:postgres@localhost:5432/kentgoz_test`) veritabanını kullanır ve çalışmadan önce migration'ları uygular. Veritabanında PostGIS eklentisinin kurulu olması gerekir.
 
@@ -85,6 +86,14 @@ Doğrulama hatalarında `error.details` alan bazlı ayrıntıları içerir. Hata
 | Metod | Yol | Rol | Açıklama |
 |---|---|---|---|
 | POST | `/auth/login` | herkes | JWT erişim anahtarı |
+| POST | `/auth/register` | herkes | Vatandaş kaydı (KVKK onayı zorunlu) |
+| GET | `/public/categories` | herkes | Aktif kategoriler |
+| GET | `/public/track/:code` | herkes | Takip koduyla durum (kişisel veri yok, konum ~100 m yuvarlanır) |
+| GET | `/issues` | personel | Komuta haritası/akış: açık işler + son N günde çözülenler, `lifecycle` ve `urgency` alanlarıyla |
+| GET | `/issues/:id` | personel, atanan ekip | Ayrıntı: fotoğraflar, açıklamalar, tarihçe, kronik nokta zinciri, koordinat (ondalık + DMS + Google Maps bağlantıları) |
+| GET | `/teams` | personel | Ekipler: görev durumu, sahadaki son konum, açık iş sayısı |
+| GET | `/work-orders/:issueId/team-suggestions` | operatör, birim yön., yönetici | **Saha öncelikli** ekip önerileri ve merkezden çıkışa göre km/dk/TL tasarrufu |
+| GET | `/field/me` · POST `/field/location` · POST `/field/duty` | saha | Ekip durumu, canlı konum, vardiya (AVAILABLE / OFF_DUTY) |
 | GET | `/auth/me` | oturum | Kullanıcı bilgisi ve ekip üyelikleri |
 | POST | `/reports/check-duplicates` | oturum | Gönderim öncesi yakındaki açık kayıtlar |
 | POST | `/reports` | oturum | Yeni bildirim (JSON veya multipart + `photos`); `Idempotency-Key` başlığı desteklenir |
@@ -163,6 +172,14 @@ Tek giriş noktası, üç komut:
 | `RESOLVE` | Atanan ekibin üyesi | ASSIGNED/IN_PROGRESS → RESOLVED | En az 1 "sonrası" fotoğrafı ve ≥10 karakter not zorunlu; fotoğraflar EXIF'ten arındırılır; SLA ihlali kesinleşir; tüm takipçi vatandaşlara fotoğraf bağlantılı çözüm bildirimi ve 7 günlük itiraz süresi bilgisi gider |
 
 Her komut satırı `FOR UPDATE` ile kilitler ve `version` alanıyla iyimser kilitleme uygular. Eski sürümle yapılan değişiklik `409 VERSION_CONFLICT` döner. Tüm durum değişiklikleri `issue_status_history` ve `audit_logs` tablolarına yazılır. Bildirimler commit'ten sonra alan olayı (domain event) olarak yayınlanır; WebSocket kanalı bir sonraki aşamada bu olaylara bağlanacak.
+
+### Saha öncelikli yönlendirme — `src/modules/dispatch/dispatch.service.ts`
+
+- `updateFieldLocation`: saha uygulamasından gelen konum, personelin üyesi olduğu ekip(ler)e yazılır. Vardiya dışındaki ekip konum gönderirse "sahada" sayılır.
+- `notifyNearbyFieldTeams`: yeni açılan sorun, aynı birimin `NEARBY_DISPATCH_RADIUS_KM` (varsayılan 3 km) içindeki sahadaki ekiplerine anında bildirilir. Bildirimde koordinat ve yol tarifi bağlantısı bulunur. `createOrMergeReport` yanıtındaki `nearbyFieldStaffNotified` alanı kaç kişiye gittiğini söyler.
+- `suggestTeams`: skor = `mesafe(km) + 1,5 × açık iş + (ON_TASK ? 1 : 0) + (sahada değil ? 3 : 0)`. Mesafe sahadaki ekip için son konumdan, diğerleri için şantiyeden kuş uçuşu × `DISPATCH_ROAD_FACTOR` olarak hesaplanır. Her öneride merkezden çıkışa göre km / dakika / TL tasarrufu döner. Hız ve km maliyeti `.env` dosyasından ayarlanır, varsayımdır.
+- Konum `FIELD_LOCATION_TTL_MIN` (45 dk) dakikadan eskiyse ekip sahada sayılmaz.
+- İşe başlayan ekip otomatik `ON_TASK`, işi kapatıp elinde başka iş kalmayan ekip `AVAILABLE` olur.
 
 ## Veritabanı notları
 

@@ -1,8 +1,10 @@
 # KentGöz — Akıllı Kent Sorun Bildirim ve Yönetim Platformu
 
-Akıllı kentin **kör noktalarındaki** sorunları (altyapı, atık, karayolu, aydınlatma, meteorolojik olaylar) vatandaşlardan toplayan, tekrar eden bildirimleri tek kayıtta birleştiren, ilgili saha ekibine ileten ve **mekânsal-istatistiksel analizle** sorunların biriktiği bölgeleri ortaya çıkaran web platformu.
+Akıllı kentin **kör noktalarındaki** sorunları (altyapı, atık, karayolu, aydınlatma, meteorolojik olaylar) vatandaşlardan toplayan, tekrar eden bildirimleri tek kayıtta birleştiren, işi **sahadaki en yakın ekibe** öncelikli yönlendiren ve **mekânsal-istatistiksel analizle** sorunların biriktiği bölgeleri Google Maps üzerinde gösteren web platformu.
 
 Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
+
+![Komuta ve Kontrol Haritası](docs/ekran-goruntuleri/komuta-harita.jpg)
 
 ## Depo yapısı
 
@@ -10,7 +12,15 @@ Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
 |---|---|---|
 | [`docs/TEKNIK_TASARIM.md`](docs/TEKNIK_TASARIM.md) | Teknik tasarım: kapsam, mimari, veritabanı, API, uç durumlar, güvenlik | ✅ Aşama 1 |
 | [`backend/`](backend/) | Node.js 22 + TypeScript + Fastify + Prisma 7 + PostgreSQL/PostGIS API | ✅ Aşama 2 |
-| `frontend/` | React + TypeScript + MapLibre arayüzü | ⏳ Sonraki aşama |
+| [`frontend/`](frontend/) | Next.js 16 + React 19 + Tailwind 4 + Google Maps + deck.gl arayüzü | ✅ Aşama 3 |
+
+## Ekranlar
+
+| Vatandaş portalı | Komuta: Ekip Ata | Saha görev ekranı |
+|---|---|---|
+| ![](docs/ekran-goruntuleri/vatandas-konum.jpg) | ![](docs/ekran-goruntuleri/komuta-ekip-ata.jpg) | ![](docs/ekran-goruntuleri/saha-gorevler.jpg) |
+
+Diğer görüntüler (koyu tema, kör nokta altıgenleri, takip, onarım kapatma): [`docs/ekran-goruntuleri/`](docs/ekran-goruntuleri/). Görüntüler Google Maps API anahtarı olmadan alındığı için haritada "geliştirme" filigranı var.
 
 ## Hızlı başlangıç
 
@@ -21,24 +31,26 @@ docker compose up -d db
 ```
 
 ```bash
-cd backend && cp .env.example .env && npm install
+cd backend && cp .env.example .env && npm install && npm run db:deploy && npm run db:seed
 ```
 
 ```bash
-npm run db:deploy && npm run db:seed
+cd backend && npm run dev
 ```
+
+Ayrı bir terminalde:
 
 ```bash
-npm run dev
+cd frontend && cp .env.example .env.local && npm install && npm run dev
 ```
 
-API `http://localhost:3000` adresinde çalışır. Ayrıntılar ve demo hesapları için [`backend/README.md`](backend/README.md).
+Arayüz `http://localhost:3001`, API `http://localhost:3000` adresinde çalışır. Demo hesaplarının hepsinin şifresi `KentGoz!2026`; giriş ekranında kısayollar var. Google Maps anahtarı ve harita sembolojisi için [`frontend/README.md`](frontend/README.md).
 
 ## Aşamalar
 
 1. ✅ Teknik tasarım dokümanı
 2. ✅ Veritabanı katmanı ve çekirdek servisler (bildirim birleştirme, kör nokta analizi, iş emri akışı)
-3. ⏳ Analitik motoru: Getis-Ord Gi\*, DBSCAN, kronik nokta skoru, hava durumu korelasyonu, risk tahmini
-4. ⏳ Frontend: vatandaş, operatör ve saha ekranları
-5. ⏳ Frontend: analitik panoları ve ısı haritaları
-6. ⏳ Test, güvenlik sıkılaştırma, CI/CD ve sunum demosu
+3. ✅ Arayüzler: vatandaş portalı, komuta haritası, saha ekranı; saha öncelikli ekip yönlendirme
+4. ⏳ Analitik motoru: Getis-Ord Gi\*, DBSCAN, kronik nokta skoru, hava durumu korelasyonu, risk tahmini
+5. ⏳ Analitik panoları, trend grafikleri, raporlama
+6. ⏳ Güvenlik sıkılaştırma (yenileme anahtarı, 2FA), WebSocket, CI/CD ve sunum demosu

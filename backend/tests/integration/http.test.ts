@@ -189,6 +189,71 @@ describe("HTTP API", () => {
     expect(citizenAnalytics.statusCode).toBe(403);
   });
 
+  it("vatandaş kaydı, herkese açık takip ve komuta listesi", async () => {
+    const weak = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { fullName: "Yeni Vatandaş", email: "yeni@test.local", password: "kisa", kvkkConsent: true },
+    });
+    expect(weak.statusCode).toBe(422);
+
+    const reg = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { fullName: "Yeni Vatandaş", email: "yeni@test.local", password: "GuvenliSifre2026", kvkkConsent: true },
+    });
+    expect(reg.statusCode).toBe(201);
+    const token = reg.json().data.accessToken as string;
+
+    const dup = await app.inject({
+      method: "POST",
+      url: "/api/v1/auth/register",
+      payload: { fullName: "Yeni Vatandaş", email: "yeni@test.local", password: "GuvenliSifre2026", kvkkConsent: true },
+    });
+    expect(dup.statusCode).toBe(409);
+
+    const categories = await app.inject({ method: "GET", url: "/api/v1/public/categories" });
+    expect(categories.json().data.items.length).toBeGreaterThan(0);
+
+    // AUTO_VERIFY_EMAIL kapalıysa doğrulanmamış hesap bildirim yapamaz
+    await env.prisma.user.update({ where: { email: "yeni@test.local" }, data: { emailVerifiedAt: new Date() } });
+    const created = await app.inject({
+      method: "POST",
+      url: "/api/v1/reports",
+      headers: { authorization: `Bearer ${token}` },
+      payload: { categoryId: fx.lightCategoryId, latitude: 39.9195, longitude: 41.2235 },
+    });
+    expect(created.statusCode).toBe(201);
+    const code = created.json().data.issue.trackingCode as string;
+
+    const tracked = await app.inject({ method: "GET", url: `/api/v1/public/track/${code.toLowerCase()}` });
+    expect(tracked.statusCode).toBe(200);
+    const t = tracked.json().data;
+    expect(t.statusLabel).toBe("Yeni");
+    expect(t.lifecycle).toBe("FIRST_TIME");
+    expect(t.timeline).toHaveLength(1);
+    expect(JSON.stringify(t)).not.toContain("yeni@test.local");
+
+    const missing = await app.inject({ method: "GET", url: "/api/v1/public/track/KG-26-ZZZZZZZZ" });
+    expect(missing.statusCode).toBe(404);
+
+    const operatorToken = await login("operator@test.local");
+    const list = await app.inject({ method: "GET", url: "/api/v1/issues", headers: { authorization: `Bearer ${operatorToken}` } });
+    const body = list.json().data;
+    expect(body.items.find((i: { trackingCode: string }) => i.trackingCode === code)).toMatchObject({
+      lifecycle: "FIRST_TIME",
+      urgency: expect.any(String),
+    });
+    const detail = await app.inject({
+      method: "GET",
+      url: `/api/v1/issues/${created.json().data.issue.id}`,
+      headers: { authorization: `Bearer ${operatorToken}` },
+    });
+    expect(detail.json().data.geo.directionsUrl).toContain("39.919500%2C41.223500");
+    const citizenList = await app.inject({ method: "GET", url: "/api/v1/issues", headers: { authorization: `Bearer ${token}` } });
+    expect(citizenList.statusCode).toBe(403);
+  });
+
   it("bilinmeyen rota standart 404 zarfı döner", async () => {
     const res = await app.inject({ method: "GET", url: "/api/v1/yok" });
     expect(res.statusCode).toBe(404);

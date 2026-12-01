@@ -1,0 +1,308 @@
+/** Backend yanıt tipleri — backend/src altındaki servislerle birebir eşleşir */
+
+export type UserRole = "CITIZEN" | "OPERATOR" | "FIELD_AGENT" | "DEPT_MANAGER" | "ANALYST" | "ADMIN";
+export type IssueStatus =
+  | "NEW"
+  | "VERIFIED"
+  | "ASSIGNED"
+  | "IN_PROGRESS"
+  | "ON_HOLD"
+  | "RESOLVED"
+  | "CLOSED"
+  | "REJECTED"
+  | "DUPLICATE"
+  | "REOPENED";
+export type Priority = "P1" | "P2" | "P3" | "P4";
+export type CategoryGroup = "INFRASTRUCTURE" | "WASTE" | "ROAD" | "LIGHTING" | "PARKS" | "WEATHER" | "OTHER";
+export type IssueLifecycle = "FIRST_TIME" | "RECURRING" | "RESOLVED";
+export type IssueUrgency = "CRITICAL" | "HIGH" | "NORMAL" | "RESOLVED";
+export type TeamDutyStatus = "OFF_DUTY" | "AVAILABLE" | "ON_TASK";
+
+export interface SessionUser {
+  id: string;
+  fullName: string;
+  email: string;
+  role: UserRole;
+  department: { id: string; name: string } | null;
+}
+
+export interface AuthResult {
+  accessToken: string;
+  tokenType: "Bearer";
+  user: SessionUser;
+}
+
+export interface Category {
+  id: string;
+  code: string;
+  group: CategoryGroup;
+  nameTr: string;
+  icon: string | null;
+  color: string | null;
+  mergeEnabled: boolean;
+  dedupRadiusM: number;
+}
+
+export interface GeoReference {
+  latitude: number;
+  longitude: number;
+  decimal: string;
+  dms: string;
+  googleMapsUrl: string;
+  directionsUrl: string;
+}
+
+export interface IssueListItem {
+  id: string;
+  trackingCode: string;
+  title: string;
+  status: IssueStatus;
+  statusLabel: string;
+  priority: Priority;
+  priorityScore: number;
+  urgency: IssueUrgency;
+  lifecycle: IssueLifecycle;
+  recurrenceIndex: number;
+  latitude: number;
+  longitude: number;
+  category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null };
+  neighbourhood: string | null;
+  reportCount: number;
+  supportCount: number;
+  firstReportedAt: string;
+  lastReportedAt: string;
+  resolvedAt: string | null;
+  slaResolveDue: string | null;
+  slaBreached: boolean;
+  nearCriticalFacility: boolean;
+  assignedTeam: { id: string; name: string } | null;
+  version: number;
+  updatedAt: string;
+}
+
+export interface IssueListResponse {
+  items: IssueListItem[];
+  summary: {
+    total: number;
+    byUrgency: Partial<Record<IssueUrgency, number>>;
+    byLifecycle: Partial<Record<IssueLifecycle, number>>;
+    slaBreached: number;
+  };
+  generatedAt: string;
+}
+
+export interface IssueDetail extends IssueListItem {
+  description: string | null;
+  addressText: string | null;
+  resolutionNote: string | null;
+  assignedAt: string | null;
+  startedAt: string | null;
+  department: { id: string; name: string };
+  weatherAlert: { title: string; severity: string } | null;
+  geo: GeoReference;
+  reports: Array<{
+    id: string;
+    createdAt: string;
+    description: string | null;
+    citizenUrgency: number;
+    channel: string;
+    wasMerged: boolean;
+    mergeDistanceM: number | null;
+  }>;
+  attachments: Array<{ id: string; kind: "REPORT" | "BEFORE" | "AFTER" | "INTERNAL"; url: string; createdAt: string }>;
+  history: Array<{ from: IssueStatus | null; to: IssueStatus; label: string; note: string | null; at: string; actorRole: UserRole | null }>;
+  recurrenceChain: Array<{ id: string; trackingCode: string; firstReportedAt: string; resolvedAt: string | null }>;
+}
+
+export interface TeamSuggestion {
+  team: { id: string; name: string; department: { id: string; name: string }; vehicleCode: string | null };
+  dutyStatus: TeamDutyStatus;
+  isInField: boolean;
+  source: "FIELD" | "BASE" | "UNKNOWN";
+  location: { latitude: number; longitude: number; updatedAt: string | null; ageMinutes: number | null } | null;
+  distanceKm: number | null;
+  etaMinutes: number | null;
+  estimatedCostTry: number | null;
+  baseDistanceKm: number | null;
+  savings: { km: number; minutes: number; costTry: number } | null;
+  openTaskCount: number;
+  score: number;
+  recommended: boolean;
+  reasons: string[];
+}
+
+export interface TeamSuggestionResult {
+  issue: { id: string; trackingCode: string; latitude: number; longitude: number; departmentId: string };
+  suggestions: TeamSuggestion[];
+  assumptions: { roadFactor: number; avgSpeedKmh: number; costPerKmTry: number; locationTtlMinutes: number };
+}
+
+export interface TeamItem {
+  id: string;
+  name: string;
+  department: { id: string; name: string; code: string };
+  vehicleCode: string | null;
+  dutyStatus: TeamDutyStatus;
+  isInField: boolean;
+  location: { latitude: number; longitude: number; updatedAt: string | null } | null;
+  base: { latitude: number; longitude: number } | null;
+  openTaskCount: number;
+  memberCount: number;
+}
+
+export type BlindSpotLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
+
+export interface BlindSpotReport {
+  window: { from: string; to: string; days: number };
+  resolution: number;
+  summary: {
+    totalIssues: number;
+    cellsAnalyzed: number;
+    blindSpotCount: number;
+    byLevel: Record<BlindSpotLevel, number>;
+    maxDensityScore: number;
+  };
+  heatmap: { points: Array<[number, number, number]>; maxIntensity: 1 };
+  hexagons: {
+    type: "FeatureCollection";
+    features: Array<{
+      type: "Feature";
+      id: string;
+      geometry: { type: "Polygon"; coordinates: number[][][] };
+      properties: {
+        cell: string;
+        densityScore: number;
+        level: BlindSpotLevel;
+        issueCount: number;
+        overdueCount: number;
+        recurrenceCount: number;
+        avgDelayHours: number;
+        isBlindSpot: boolean;
+      };
+    }>;
+  };
+  blindSpots: Array<{
+    cell: string;
+    center: { latitude: number; longitude: number };
+    level: BlindSpotLevel;
+    reasons: string[];
+    scores: { densityScore: number };
+    metrics: { issueCount: number; overdueCount: number; recurrenceCount: number; avgDelayHours: number };
+    neighbourhood: string | null;
+    dominantCategory: { code: string; name: string };
+  }>;
+}
+
+export interface CreateReportResult {
+  outcome: "CREATED" | "MERGED" | "ALREADY_REPORTED";
+  replayed: boolean;
+  reportId: string | null;
+  issue: {
+    id: string;
+    trackingCode: string;
+    status: IssueStatus;
+    priority: Priority;
+    reportCount: number;
+    category: { name: string };
+    neighbourhood: string | null;
+  };
+  merge: { distanceM: number } | null;
+  recurrence: { previousTrackingCode: string; recurrenceIndex: number } | null;
+  photoCount: number;
+  nearbyFieldStaffNotified: number;
+}
+
+export interface DuplicateCandidate {
+  issueId: string;
+  trackingCode: string;
+  title: string;
+  status: IssueStatus;
+  distanceM: number;
+  reportCount: number;
+}
+
+export interface TrackResult {
+  trackingCode: string;
+  status: IssueStatus;
+  statusLabel: string;
+  lifecycle: IssueLifecycle;
+  category: { name: string; group: CategoryGroup };
+  neighbourhood: string | null;
+  responsibleUnit: string | null;
+  approximateLocation: { latitude: number; longitude: number };
+  reportCount: number;
+  firstReportedAt: string;
+  resolvedAt: string | null;
+  hasResolutionPhoto: boolean;
+  timeline: Array<{ status: IssueStatus; label: string; at: string }>;
+}
+
+export interface MyReport {
+  id: string;
+  createdAt: string;
+  wasMerged: boolean;
+  issue: {
+    id: string;
+    trackingCode: string;
+    title: string;
+    status: IssueStatus;
+    priority: Priority;
+    reportCount: number;
+    resolvedAt: string | null;
+    category: { code: string; nameTr: string };
+  };
+}
+
+export interface FieldTask {
+  id: string;
+  trackingCode: string;
+  title: string;
+  description: string | null;
+  status: IssueStatus;
+  priority: Priority;
+  priorityScore: number;
+  urgency: IssueUrgency;
+  lifecycle: IssueLifecycle;
+  recurrenceIndex: number;
+  latitude: number;
+  longitude: number;
+  addressText: string | null;
+  reportCount: number;
+  assignedAt: string | null;
+  slaResolveDue: string | null;
+  slaBreached: boolean;
+  version: number;
+  category: { code: string; nameTr: string; group: CategoryGroup };
+  neighbourhood: { name: string } | null;
+  assignedTeam: { id: string; name: string } | null;
+  geo: GeoReference;
+  photoUrls: string[];
+}
+
+export interface FieldStatus {
+  teams: Array<{
+    id: string;
+    name: string;
+    department: string;
+    dutyStatus: TeamDutyStatus;
+    lastLocationAt: string | null;
+    isInField: boolean;
+  }>;
+}
+
+export interface AppNotification {
+  id: string;
+  type: string;
+  title: string;
+  body: string;
+  payload: Record<string, unknown> | null;
+  readAt: string | null;
+  createdAt: string;
+}
+
+export interface WorkOrderResult {
+  action: "ASSIGN" | "START" | "RESOLVE";
+  issue: { id: string; trackingCode: string; status: IssueStatus; version: number; assignedTeam: { name: string } | null };
+  notifiedCitizenCount: number;
+  notifiedStaffCount: number;
+}

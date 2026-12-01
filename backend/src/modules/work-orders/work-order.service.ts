@@ -6,6 +6,8 @@ import type { Actor, ServiceContext, TransactionClient } from "../../lib/service
 import { assertTransition } from "../issues/issue-status.ts";
 import type { IncomingFile } from "../media/image-processing.ts";
 import { discardPhotos, storePhotos, type StoredPhoto } from "../media/photo-store.ts";
+import { syncTeamDutyAfterWork } from "../dispatch/dispatch.service.ts";
+import { geoReference } from "../issues/issue-presenter.ts";
 import { notifyIssueFollowers, notifyUsers } from "../notifications/notification.service.ts";
 
 // ─────────────────────────────────────────────────────────────
@@ -83,6 +85,9 @@ const issueSelect = {
   slaResolveDue: true,
   slaBreached: true,
   mergedIntoId: true,
+  title: true,
+  latitude: true,
+  longitude: true,
 } satisfies Prisma.IssueSelect;
 
 type IssueRow = Prisma.IssueGetPayload<{ select: typeof issueSelect }>;
@@ -222,14 +227,23 @@ async function assignWorkOrder(ctx: ServiceContext, actor: Actor, command: Assig
       },
     });
 
+    const geo = geoReference(issue.latitude, issue.longitude);
     const staff = await notifyUsers(
       tx,
       team.members.map((m) => m.userId),
       {
         type: NotificationType.ISSUE_ASSIGNED,
         title: "Yeni iş emri",
-        body: `${issue.trackingCode} numaralı iş ekibinize atandı.`,
-        payload: { issueId: issue.id, trackingCode: issue.trackingCode, assignmentId: assignment.id },
+        body: `${issue.trackingCode} · ${issue.title} · Koordinat: ${geo.decimal} (${geo.dms})`,
+        payload: {
+          issueId: issue.id,
+          trackingCode: issue.trackingCode,
+          assignmentId: assignment.id,
+          latitude: issue.latitude,
+          longitude: issue.longitude,
+          googleMapsUrl: geo.googleMapsUrl,
+          directionsUrl: geo.directionsUrl,
+        },
       },
     );
     const citizens = await notifyIssueFollowers(
@@ -281,6 +295,7 @@ async function startWorkOrder(ctx: ServiceContext, actor: Actor, command: StartC
 
     const previousStatus = issue.status;
     const updated = await updateWithVersion(tx, issue, { status: IssueStatus.IN_PROGRESS, startedAt: issue.startedAt ?? now });
+    if (issue.assignedTeamId) await syncTeamDutyAfterWork(tx, issue.assignedTeamId, "STARTED", now);
     await tx.issueStatusHistory.create({
       data: {
         issueId: issue.id,
@@ -384,6 +399,7 @@ async function resolveWorkOrder(ctx: ServiceContext, actor: Actor, command: Reso
         resolutionNote: note,
         slaBreached,
       });
+      if (issue.assignedTeamId) await syncTeamDutyAfterWork(tx, issue.assignedTeamId, "RESOLVED", now);
 
       if (previousStatus === IssueStatus.ASSIGNED) {
         // İşe başla adımı atlandıysa tarihçeye örtük başlangıç düşülür
