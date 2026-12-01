@@ -1,0 +1,12 @@
+node_modules/
+dist/
+coverage/
+.env
+.env.*
+!.env.example
+storage/
+backend/src/generated/
+*.log
+.DS_Store
+.vscode/
+.idea/

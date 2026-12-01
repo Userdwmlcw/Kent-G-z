@@ -1,0 +1,659 @@
+// KentGöz — Veritabanı şeması
+// PostgreSQL 16 + PostGIS 3
+//
+// Konum stratejisi:
+//   * `latitude` / `longitude` (Float) → Prisma Client ile tip güvenli okuma/yazma
+//   * `location` (geography) → migration'da GENERATED ALWAYS kolon olarak tanımlanır,
+//     PostGIS mekânsal sorguları (ST_DWithin) ve GiST indeksi için kullanılır.
+//   * `h3R7` / `h3R9` / `h3R10` → Uber H3 hücre indeksleri; ısı haritası ve
+//     tekrar (kronik nokta) analizlerinde gruplama anahtarı.
+
+generator client {
+  provider        = "prisma-client"
+  output          = "../src/generated/prisma"
+  moduleFormat    = "esm"
+  previewFeatures = ["postgresqlExtensions"]
+}
+
+datasource db {
+  provider   = "postgresql"
+  extensions = [postgis]
+}
+
+// ─────────────────────────────────────────────────────────────
+// ENUM'LAR
+// ─────────────────────────────────────────────────────────────
+
+enum UserRole {
+  CITIZEN
+  OPERATOR
+  FIELD_AGENT
+  DEPT_MANAGER
+  ANALYST
+  ADMIN
+}
+
+/// Üst kategori grupları. Tekilleştirme (merge) bu gruplardaki kategorilerde çalışır.
+enum CategoryGroup {
+  INFRASTRUCTURE // Altyapı: su, kanalizasyon, doğalgaz kapağı vb.
+  WASTE // Atık ve çevre
+  ROAD // Karayolu: çukur, kaldırım, sinyalizasyon
+  LIGHTING // Aydınlatma
+  PARKS // Park ve yeşil alan
+  WEATHER // Meteorolojik olaya bağlı: su baskını, buzlanma, kar, ağaç devrilmesi
+  OTHER
+}
+
+enum IssueStatus {
+  NEW
+  VERIFIED
+  ASSIGNED
+  IN_PROGRESS
+  ON_HOLD
+  RESOLVED
+  CLOSED
+  REJECTED
+  DUPLICATE
+  REOPENED
+}
+
+enum Priority {
+  P1
+  P2
+  P3
+  P4
+}
+
+enum LocationSource {
+  GPS
+  MAP_PICK
+  ADDRESS
+}
+
+enum ReportChannel {
+  WEB
+  PWA
+  OPERATOR_PHONE
+}
+
+enum AttachmentKind {
+  REPORT // vatandaşın yüklediği
+  BEFORE // saha ekibi — müdahale öncesi
+  AFTER // saha ekibi — çözüm sonrası
+  INTERNAL
+}
+
+enum NotificationType {
+  ISSUE_CREATED
+  ISSUE_MERGED
+  ISSUE_STATUS_CHANGED
+  ISSUE_ASSIGNED
+  ISSUE_RESOLVED
+  SLA_BREACHED
+  WEATHER_ALERT
+}
+
+enum FacilityType {
+  SCHOOL
+  HOSPITAL
+  ELDERLY_CARE
+  TRANSPORT_HUB
+}
+
+enum WeatherAlertType {
+  HEAVY_RAIN
+  STORM
+  FROST
+  SNOW
+  HEAT
+}
+
+enum AlertSeverity {
+  YELLOW
+  ORANGE
+  RED
+}
+
+enum HotspotStatus {
+  ACTIVE
+  UNDER_REVIEW
+  PERMANENT_FIX_PLANNED
+  RESOLVED_PERMANENTLY
+}
+
+// ─────────────────────────────────────────────────────────────
+// KİMLİK VE ORGANİZASYON
+// ─────────────────────────────────────────────────────────────
+
+model User {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  email           String    @unique @db.VarChar(254)
+  passwordHash    String    @map("password_hash") @db.VarChar(255)
+  fullName        String    @map("full_name") @db.VarChar(120)
+  phone           String?   @db.VarChar(20)
+  role            UserRole  @default(CITIZEN)
+  departmentId    String?   @map("department_id") @db.Uuid
+  isActive        Boolean   @default(true) @map("is_active")
+  emailVerifiedAt DateTime? @map("email_verified_at") @db.Timestamptz(3)
+  lastLoginAt     DateTime? @map("last_login_at") @db.Timestamptz(3)
+  kvkkConsentAt   DateTime  @map("kvkk_consent_at") @db.Timestamptz(3)
+  createdAt       DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime  @updatedAt @map("updated_at") @db.Timestamptz(3)
+  deletedAt       DateTime? @map("deleted_at") @db.Timestamptz(3)
+
+  department      Department?          @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  teamMemberships TeamMember[]
+  reports         Report[]
+  supports        IssueSupport[]
+  attachments     Attachment[]
+  statusChanges   IssueStatusHistory[]
+  assignmentsMade Assignment[]         @relation("AssignedBy")
+  comments        Comment[]
+  feedbacks       CitizenFeedback[]
+  notifications   Notification[]
+  auditLogs       AuditLog[]
+  refreshTokens   RefreshToken[]
+  resolvedIssues  Issue[]              @relation("ResolvedBy")
+
+  @@index([role])
+  @@index([departmentId])
+  @@map("users")
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid(7)) @db.Uuid
+  userId    String    @map("user_id") @db.Uuid
+  tokenHash String    @unique @map("token_hash") @db.VarChar(128)
+  familyId  String    @map("family_id") @db.Uuid
+  expiresAt DateTime  @map("expires_at") @db.Timestamptz(3)
+  revokedAt DateTime? @map("revoked_at") @db.Timestamptz(3)
+  userAgent String?   @map("user_agent") @db.VarChar(255)
+  ip        String?   @db.Inet
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([familyId])
+  @@map("refresh_tokens")
+}
+
+/// Belediye müdürlükleri / kurumlar (Fen İşleri, Temizlik İşleri, ESKİ ...)
+model Department {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(120)
+  code      String   @unique @db.VarChar(32)
+  email     String?  @db.VarChar(254)
+  phone     String?  @db.VarChar(20)
+  isActive  Boolean  @default(true) @map("is_active")
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  users      User[]
+  teams      Team[]
+  categories Category[]
+  issues     Issue[]
+
+  @@map("departments")
+}
+
+/// Saha ekipleri
+model Team {
+  id           String   @id @default(uuid(7)) @db.Uuid
+  departmentId String   @map("department_id") @db.Uuid
+  name         String   @db.VarChar(120)
+  /// Ekibin birincil hizmet bölgesi (ilçe). NULL = tüm kent.
+  districtId   String?  @map("district_id") @db.Uuid
+  /// Ekip tarafından kullanılan araç plakası vb.
+  vehicleCode  String?  @map("vehicle_code") @db.VarChar(32)
+  isActive     Boolean  @default(true) @map("is_active")
+  createdAt    DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt    DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  department  Department   @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  district    District?    @relation(fields: [districtId], references: [id], onDelete: SetNull)
+  members     TeamMember[]
+  issues      Issue[]
+  assignments Assignment[]
+
+  @@unique([departmentId, name])
+  @@map("teams")
+}
+
+model TeamMember {
+  teamId   String   @map("team_id") @db.Uuid
+  userId   String   @map("user_id") @db.Uuid
+  isLead   Boolean  @default(false) @map("is_lead")
+  joinedAt DateTime @default(now()) @map("joined_at") @db.Timestamptz(3)
+
+  team Team @relation(fields: [teamId], references: [id], onDelete: Cascade)
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([teamId, userId])
+  @@index([userId])
+  @@map("team_members")
+}
+
+// ─────────────────────────────────────────────────────────────
+// COĞRAFYA
+// ─────────────────────────────────────────────────────────────
+
+model District {
+  id        String   @id @default(uuid(7)) @db.Uuid
+  name      String   @db.VarChar(80)
+  code      String   @unique @db.VarChar(32)
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  neighbourhoods Neighbourhood[]
+  teams          Team[]
+
+  @@map("districts")
+}
+
+model Neighbourhood {
+  id         String                                        @id @default(uuid(7)) @db.Uuid
+  districtId String                                        @map("district_id") @db.Uuid
+  name       String                                        @db.VarChar(80)
+  /// Mahalle merkez noktası
+  latitude   Float                                         @map("latitude")
+  longitude  Float                                         @map("longitude")
+  /// Mahalle sınır poligonu (GeoJSON içe aktarımıyla doldurulur; yoksa en yakın merkez kullanılır)
+  boundary   Unsupported("geography(MultiPolygon, 4326)")?
+  population Int?
+  areaKm2    Decimal?                                      @map("area_km2") @db.Decimal(10, 3)
+  createdAt  DateTime                                      @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  district        District             @relation(fields: [districtId], references: [id], onDelete: Restrict)
+  issues          Issue[]
+  recurringSpots  RecurringHotspot[]
+  weatherReadings WeatherObservation[]
+
+  @@unique([districtId, name])
+  @@map("neighbourhoods")
+}
+
+/// Öncelik puanında kullanılan kritik tesisler (okul, hastane...)
+model CriticalFacility {
+  id        String                                 @id @default(uuid(7)) @db.Uuid
+  type      FacilityType
+  name      String                                 @db.VarChar(160)
+  latitude  Float
+  longitude Float
+  /// GENERATED ALWAYS (latitude, longitude) — uygulama yazmaz
+  location  Unsupported("geography(Point, 4326)")? @default(dbgenerated("(st_setsrid(st_makepoint(longitude, latitude), 4326))::geography"))
+  createdAt DateTime                               @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  @@index([location], type: Gist)
+  @@map("critical_facilities")
+}
+
+// ─────────────────────────────────────────────────────────────
+// KATEGORİ VE SLA
+// ─────────────────────────────────────────────────────────────
+
+model Category {
+  id                  String        @id @default(uuid(7)) @db.Uuid
+  code                String        @unique @db.VarChar(48) // ör. ROAD.POTHOLE
+  group               CategoryGroup
+  nameTr              String        @map("name_tr") @db.VarChar(120)
+  nameEn              String        @map("name_en") @db.VarChar(120)
+  icon                String?       @db.VarChar(48)
+  color               String?       @db.VarChar(9)
+  defaultDepartmentId String        @map("default_department_id") @db.Uuid
+  /// 1–10 arası temel önem ağırlığı
+  baseWeight          Int           @default(5) @map("base_weight") @db.SmallInt
+  /// Aynı sorun sayılacak yarıçap (metre)
+  dedupRadiusM        Int           @default(50) @map("dedup_radius_m") @db.SmallInt
+  /// Tekilleştirme bu kategoride aktif mi
+  mergeEnabled        Boolean       @default(true) @map("merge_enabled")
+  isWeatherSensitive  Boolean       @default(false) @map("is_weather_sensitive")
+  isActive            Boolean       @default(true) @map("is_active")
+  createdAt           DateTime      @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt           DateTime      @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  defaultDepartment Department         @relation(fields: [defaultDepartmentId], references: [id], onDelete: Restrict)
+  slaPolicies       SlaPolicy[]
+  issues            Issue[]
+  reports           Report[]
+  recurringSpots    RecurringHotspot[]
+
+  @@index([group])
+  @@map("categories")
+}
+
+model SlaPolicy {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  categoryId      String   @map("category_id") @db.Uuid
+  priority        Priority
+  responseMinutes Int      @map("response_minutes")
+  resolveMinutes  Int      @map("resolve_minutes")
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt       DateTime @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category Category @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+
+  @@unique([categoryId, priority])
+  @@map("sla_policies")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ÇEKİRDEK: ISSUE (gerçek dünyadaki tekil sorun) ve REPORT (vatandaş bildirimi)
+// ─────────────────────────────────────────────────────────────
+
+model Issue {
+  id                   String                                 @id @default(uuid(7)) @db.Uuid
+  trackingCode         String                                 @unique @map("tracking_code") @db.VarChar(16)
+  categoryId           String                                 @map("category_id") @db.Uuid
+  status               IssueStatus                            @default(NEW)
+  priority             Priority                               @default(P3)
+  /// 0–100 arası hesaplanan öncelik puanı
+  priorityScore        Decimal                                @default(0) @map("priority_score") @db.Decimal(5, 2)
+  title                String                                 @db.VarChar(160)
+  description          String?
+  latitude             Float
+  longitude            Float
+  /// GENERATED ALWAYS (latitude, longitude) — uygulama yazmaz
+  location             Unsupported("geography(Point, 4326)")? @default(dbgenerated("(st_setsrid(st_makepoint(longitude, latitude), 4326))::geography"))
+  h3R7                 String                                 @map("h3_r7") @db.VarChar(16)
+  h3R9                 String                                 @map("h3_r9") @db.VarChar(16)
+  h3R10                String                                 @map("h3_r10") @db.VarChar(16)
+  addressText          String?                                @map("address_text") @db.VarChar(255)
+  neighbourhoodId      String?                                @map("neighbourhood_id") @db.Uuid
+  departmentId         String                                 @map("department_id") @db.Uuid
+  assignedTeamId       String?                                @map("assigned_team_id") @db.Uuid
+  reportCount          Int                                    @default(1) @map("report_count")
+  supportCount         Int                                    @default(0) @map("support_count")
+  mergedIntoId         String?                                @map("merged_into_id") @db.Uuid
+  /// Aynı noktada daha önce çözülmüş sorun (kronik nokta zinciri)
+  recurrenceOfId       String?                                @map("recurrence_of_id") @db.Uuid
+  recurrenceIndex      Int                                    @default(0) @map("recurrence_index") @db.SmallInt
+  weatherAlertId       String?                                @map("weather_alert_id") @db.Uuid
+  nearCriticalFacility Boolean                                @default(false) @map("near_critical_facility")
+  resolutionNote       String?                                @map("resolution_note")
+  resolvedById         String?                                @map("resolved_by_id") @db.Uuid
+  firstReportedAt      DateTime                               @default(now()) @map("first_reported_at") @db.Timestamptz(3)
+  lastReportedAt       DateTime                               @default(now()) @map("last_reported_at") @db.Timestamptz(3)
+  verifiedAt           DateTime?                              @map("verified_at") @db.Timestamptz(3)
+  assignedAt           DateTime?                              @map("assigned_at") @db.Timestamptz(3)
+  startedAt            DateTime?                              @map("started_at") @db.Timestamptz(3)
+  resolvedAt           DateTime?                              @map("resolved_at") @db.Timestamptz(3)
+  closedAt             DateTime?                              @map("closed_at") @db.Timestamptz(3)
+  slaResponseDue       DateTime?                              @map("sla_response_due") @db.Timestamptz(3)
+  slaResolveDue        DateTime?                              @map("sla_resolve_due") @db.Timestamptz(3)
+  slaBreached          Boolean                                @default(false) @map("sla_breached")
+  /// İyimser kilitleme (optimistic locking)
+  version              Int                                    @default(1)
+  createdAt            DateTime                               @default(now()) @map("created_at") @db.Timestamptz(3)
+  updatedAt            DateTime                               @updatedAt @map("updated_at") @db.Timestamptz(3)
+
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  neighbourhood Neighbourhood? @relation(fields: [neighbourhoodId], references: [id], onDelete: SetNull)
+  department    Department     @relation(fields: [departmentId], references: [id], onDelete: Restrict)
+  assignedTeam  Team?          @relation(fields: [assignedTeamId], references: [id], onDelete: SetNull)
+  mergedInto    Issue?         @relation("IssueMerge", fields: [mergedIntoId], references: [id], onDelete: SetNull)
+  mergedIssues  Issue[]        @relation("IssueMerge")
+  recurrenceOf  Issue?         @relation("IssueRecurrence", fields: [recurrenceOfId], references: [id], onDelete: SetNull)
+  recurrences   Issue[]        @relation("IssueRecurrence")
+  weatherAlert  WeatherAlert?  @relation(fields: [weatherAlertId], references: [id], onDelete: SetNull)
+  resolvedBy    User?          @relation("ResolvedBy", fields: [resolvedById], references: [id], onDelete: SetNull)
+
+  reports       Report[]
+  supports      IssueSupport[]
+  attachments   Attachment[]
+  statusHistory IssueStatusHistory[]
+  assignments   Assignment[]
+  comments      Comment[]
+  feedbacks     CitizenFeedback[]
+
+  @@index([location], type: Gist)
+  @@index([status, departmentId])
+  @@index([categoryId, firstReportedAt])
+  @@index([h3R9, categoryId])
+  @@index([h3R10, categoryId])
+  @@index([assignedTeamId, status])
+  @@index([firstReportedAt])
+  @@map("issues")
+}
+
+model Report {
+  id                String         @id @default(uuid(7)) @db.Uuid
+  issueId           String         @map("issue_id") @db.Uuid
+  reporterId        String         @map("reporter_id") @db.Uuid
+  isAnonymous       Boolean        @default(false) @map("is_anonymous")
+  categoryId        String         @map("category_id") @db.Uuid
+  description       String?
+  latitude          Float
+  longitude         Float
+  locationAccuracyM Float?         @map("location_accuracy_m") @db.Real
+  locationSource    LocationSource @default(MAP_PICK) @map("location_source")
+  citizenUrgency    Int            @default(2) @map("citizen_urgency") @db.SmallInt
+  channel           ReportChannel  @default(WEB)
+  /// Bu bildirim mevcut bir sorunla birleştirildi mi
+  wasMerged         Boolean        @default(false) @map("was_merged")
+  /// Birleştirildiyse mevcut soruna olan mesafe (metre)
+  mergeDistanceM    Float?         @map("merge_distance_m") @db.Real
+  idempotencyKey    String?        @map("idempotency_key") @db.VarChar(64)
+  createdAt         DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue       Issue        @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  reporter    User         @relation(fields: [reporterId], references: [id], onDelete: Restrict)
+  category    Category     @relation(fields: [categoryId], references: [id], onDelete: Restrict)
+  attachments Attachment[]
+
+  @@unique([reporterId, idempotencyKey])
+  @@index([issueId])
+  @@index([reporterId, createdAt])
+  @@map("reports")
+}
+
+/// "Ben de gördüm" desteği — kullanıcı başına bir kez
+model IssueSupport {
+  issueId   String   @map("issue_id") @db.Uuid
+  userId    String   @map("user_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([issueId, userId])
+  @@map("issue_supports")
+}
+
+model Attachment {
+  id         String         @id @default(uuid(7)) @db.Uuid
+  issueId    String         @map("issue_id") @db.Uuid
+  reportId   String?        @map("report_id") @db.Uuid
+  uploadedBy String         @map("uploaded_by") @db.Uuid
+  kind       AttachmentKind
+  storageKey String         @unique @map("storage_key") @db.VarChar(255)
+  mimeType   String         @map("mime_type") @db.VarChar(64)
+  sizeBytes  Int            @map("size_bytes")
+  width      Int?
+  height     Int?
+  sha256     String         @db.Char(64)
+  createdAt  DateTime       @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue    Issue   @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  report   Report? @relation(fields: [reportId], references: [id], onDelete: SetNull)
+  uploader User    @relation(fields: [uploadedBy], references: [id], onDelete: Restrict)
+
+  @@index([issueId, kind])
+  @@index([sha256])
+  @@map("attachments")
+}
+
+/// Tüm durum değişimleri — süre analizlerinin kaynağı
+model IssueStatusHistory {
+  id         String       @id @default(uuid(7)) @db.Uuid
+  issueId    String       @map("issue_id") @db.Uuid
+  fromStatus IssueStatus? @map("from_status")
+  toStatus   IssueStatus  @map("to_status")
+  changedBy  String?      @map("changed_by") @db.Uuid
+  note       String?
+  createdAt  DateTime     @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  actor User? @relation(fields: [changedBy], references: [id], onDelete: SetNull)
+
+  @@index([issueId, createdAt])
+  @@map("issue_status_history")
+}
+
+model Assignment {
+  id           String    @id @default(uuid(7)) @db.Uuid
+  issueId      String    @map("issue_id") @db.Uuid
+  teamId       String    @map("team_id") @db.Uuid
+  assignedById String    @map("assigned_by_id") @db.Uuid
+  note         String?
+  assignedAt   DateTime  @default(now()) @map("assigned_at") @db.Timestamptz(3)
+  unassignedAt DateTime? @map("unassigned_at") @db.Timestamptz(3)
+
+  issue      Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  team       Team  @relation(fields: [teamId], references: [id], onDelete: Restrict)
+  assignedBy User  @relation("AssignedBy", fields: [assignedById], references: [id], onDelete: Restrict)
+
+  @@index([issueId])
+  @@index([teamId, assignedAt])
+  @@map("assignments")
+}
+
+model Comment {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  issueId    String   @map("issue_id") @db.Uuid
+  authorId   String   @map("author_id") @db.Uuid
+  body       String
+  /// true ise vatandaş görmez
+  isInternal Boolean  @default(false) @map("is_internal")
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue  Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  author User  @relation(fields: [authorId], references: [id], onDelete: Restrict)
+
+  @@index([issueId, createdAt])
+  @@map("comments")
+}
+
+model CitizenFeedback {
+  id                  String   @id @default(uuid(7)) @db.Uuid
+  issueId             String   @map("issue_id") @db.Uuid
+  userId              String   @map("user_id") @db.Uuid
+  rating              Int      @db.SmallInt
+  isResolvedConfirmed Boolean  @map("is_resolved_confirmed")
+  comment             String?
+  createdAt           DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issue Issue @relation(fields: [issueId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([issueId, userId])
+  @@map("citizen_feedback")
+}
+
+// ─────────────────────────────────────────────────────────────
+// METEOROLOJİ
+// ─────────────────────────────────────────────────────────────
+
+model WeatherObservation {
+  id              String   @id @default(uuid(7)) @db.Uuid
+  neighbourhoodId String?  @map("neighbourhood_id") @db.Uuid
+  observedAt      DateTime @map("observed_at") @db.Timestamptz(3)
+  temperatureC    Float?   @map("temperature_c") @db.Real
+  precipitationMm Float?   @map("precipitation_mm") @db.Real
+  snowfallCm      Float?   @map("snowfall_cm") @db.Real
+  windSpeedKmh    Float?   @map("wind_speed_kmh") @db.Real
+  windGustKmh     Float?   @map("wind_gust_kmh") @db.Real
+  weatherCode     Int?     @map("weather_code") @db.SmallInt
+  source          String   @default("open-meteo") @db.VarChar(32)
+  createdAt       DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  neighbourhood Neighbourhood? @relation(fields: [neighbourhoodId], references: [id], onDelete: Cascade)
+
+  @@unique([neighbourhoodId, observedAt])
+  @@index([observedAt])
+  @@map("weather_observations")
+}
+
+model WeatherAlert {
+  id           String           @id @default(uuid(7)) @db.Uuid
+  type         WeatherAlertType
+  severity     AlertSeverity
+  title        String           @db.VarChar(160)
+  startsAt     DateTime         @map("starts_at") @db.Timestamptz(3)
+  endsAt       DateTime         @map("ends_at") @db.Timestamptz(3)
+  ruleSnapshot Json?            @map("rule_snapshot")
+  createdAt    DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  issues Issue[]
+
+  @@index([startsAt, endsAt])
+  @@map("weather_alerts")
+}
+
+// ─────────────────────────────────────────────────────────────
+// ANALİTİK
+// ─────────────────────────────────────────────────────────────
+
+/// Kronik / tekrarlayan sorun noktaları (gece hesaplanır)
+model RecurringHotspot {
+  id                   String        @id @default(uuid(7)) @db.Uuid
+  h3R10                String        @map("h3_r10") @db.VarChar(16)
+  categoryId           String        @map("category_id") @db.Uuid
+  neighbourhoodId      String?       @map("neighbourhood_id") @db.Uuid
+  latitude             Float
+  longitude            Float
+  issueCount           Int           @map("issue_count")
+  recurrenceCount      Int           @map("recurrence_count")
+  firstSeenAt          DateTime      @map("first_seen_at") @db.Timestamptz(3)
+  lastSeenAt           DateTime      @map("last_seen_at") @db.Timestamptz(3)
+  medianDaysBetween    Decimal?      @map("median_days_between") @db.Decimal(8, 2)
+  totalResolutionHours Decimal?      @map("total_resolution_hours") @db.Decimal(10, 2)
+  recurrenceScore      Decimal       @map("recurrence_score") @db.Decimal(5, 2)
+  status               HotspotStatus @default(ACTIVE)
+  note                 String?
+  computedAt           DateTime      @default(now()) @map("computed_at") @db.Timestamptz(3)
+
+  category      Category       @relation(fields: [categoryId], references: [id], onDelete: Cascade)
+  neighbourhood Neighbourhood? @relation(fields: [neighbourhoodId], references: [id], onDelete: SetNull)
+
+  @@unique([h3R10, categoryId])
+  @@index([recurrenceScore(sort: Desc)])
+  @@map("recurring_hotspots")
+}
+
+// ─────────────────────────────────────────────────────────────
+// SİSTEM
+// ─────────────────────────────────────────────────────────────
+
+model Notification {
+  id        String           @id @default(uuid(7)) @db.Uuid
+  userId    String           @map("user_id") @db.Uuid
+  type      NotificationType
+  title     String           @db.VarChar(160)
+  body      String
+  payload   Json?
+  readAt    DateTime?        @map("read_at") @db.Timestamptz(3)
+  createdAt DateTime         @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, readAt])
+  @@map("notifications")
+}
+
+/// Yalnızca ekleme yapılan denetim kaydı
+model AuditLog {
+  id         String   @id @default(uuid(7)) @db.Uuid
+  actorId    String?  @map("actor_id") @db.Uuid
+  action     String   @db.VarChar(64)
+  entityType String   @map("entity_type") @db.VarChar(48)
+  entityId   String   @map("entity_id") @db.Uuid
+  diff       Json?
+  ip         String?  @db.Inet
+  createdAt  DateTime @default(now()) @map("created_at") @db.Timestamptz(3)
+
+  actor User? @relation(fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([entityType, entityId])
+  @@index([actorId, createdAt])
+  @@map("audit_logs")
+}

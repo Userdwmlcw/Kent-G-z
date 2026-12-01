@@ -1,0 +1,50 @@
+# Geliştirme ortamı: veritabanı + API
+#   docker compose up -d db                 → yalnızca PostGIS
+#   docker compose up --build               → PostGIS + API
+#   docker compose run --rm migrate         → migration'ları uygula
+services:
+  db:
+    image: postgis/postgis:16-3.4
+    environment:
+      POSTGRES_USER: kentgoz
+      POSTGRES_PASSWORD: kentgoz
+      POSTGRES_DB: kentgoz
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U kentgoz -d kentgoz"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  migrate:
+    build: ./backend
+    command: ["npx", "prisma", "migrate", "deploy"]
+    environment:
+      DATABASE_URL: postgresql://kentgoz:kentgoz@db:5432/kentgoz?schema=public
+    depends_on:
+      db:
+        condition: service_healthy
+    profiles: ["tools"]
+
+  api:
+    build: ./backend
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://kentgoz:kentgoz@db:5432/kentgoz?schema=public
+      JWT_SECRET: ${JWT_SECRET:-yerel-gelistirme-icin-en-az-32-karakter-uzunlugunda}
+      CORS_ORIGINS: http://localhost:5173
+      UPLOAD_DIR: /app/storage/uploads
+    ports:
+      - "3000:3000"
+    volumes:
+      - uploads:/app/storage/uploads
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
+  uploads:

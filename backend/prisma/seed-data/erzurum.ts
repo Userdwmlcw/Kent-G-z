@@ -1,0 +1,286 @@
+/**
+ * Erzurum pilot verisi (Yakutiye, Palandöken, Aziziye merkez ilçeleri).
+ *
+ * Koordinatlar OpenStreetMap üzerindeki bilinen yer işaretlerine göre YAKLAŞIK değerlerdir
+ * (±100–300 m). Mahalleler sınır poligonu yerine merkez noktasıyla tanımlanmıştır; sistem
+ * bir sorunu en yakın mahalle merkezine atar. Gerçek kullanımda mahalle sınırları
+ * belediyenin GeoJSON verisiyle içe aktarılmalıdır.
+ */
+import type { CategoryGroup, FacilityType } from "../../src/generated/prisma/enums.ts";
+
+export const CITY_CENTER = { latitude: 39.9055, longitude: 41.2658 };
+
+export interface DepartmentSeed {
+  code: string;
+  name: string;
+  email: string;
+}
+
+export const DEPARTMENTS: DepartmentSeed[] = [
+  { code: "FEN", name: "Fen İşleri Dairesi Başkanlığı", email: "fen@kentgoz.test" },
+  { code: "ESKI", name: "ESKİ — Su ve Kanalizasyon İdaresi", email: "eski@kentgoz.test" },
+  { code: "TEMIZLIK", name: "Temizlik İşleri Dairesi Başkanlığı", email: "temizlik@kentgoz.test" },
+  { code: "AYDINLATMA", name: "Elektrik ve Aydınlatma Şube Müdürlüğü", email: "aydinlatma@kentgoz.test" },
+  { code: "ULASIM", name: "Ulaşım Dairesi Başkanlığı", email: "ulasim@kentgoz.test" },
+  { code: "PARK", name: "Park ve Bahçeler Dairesi Başkanlığı", email: "park@kentgoz.test" },
+  { code: "AFET", name: "Karla Mücadele ve Afet Koordinasyon Merkezi", email: "afet@kentgoz.test" },
+];
+
+export interface DistrictSeed {
+  code: string;
+  name: string;
+}
+
+export const DISTRICTS: DistrictSeed[] = [
+  { code: "YAKUTIYE", name: "Yakutiye" },
+  { code: "PALANDOKEN", name: "Palandöken" },
+  { code: "AZIZIYE", name: "Aziziye" },
+];
+
+export interface NeighbourhoodSeed {
+  district: string;
+  name: string;
+  latitude: number;
+  longitude: number;
+  population: number;
+}
+
+export const NEIGHBOURHOODS: NeighbourhoodSeed[] = [
+  { district: "YAKUTIYE", name: "Lalapaşa", latitude: 39.9063, longitude: 41.2735, population: 9_800 },
+  { district: "YAKUTIYE", name: "Muratpaşa", latitude: 39.9092, longitude: 41.2795, population: 11_200 },
+  { district: "YAKUTIYE", name: "Kazımkarabekir Paşa", latitude: 39.9118, longitude: 41.2672, population: 14_500 },
+  { district: "YAKUTIYE", name: "Şükrüpaşa", latitude: 39.9168, longitude: 41.2555, population: 32_000 },
+  { district: "YAKUTIYE", name: "Rabia Ana", latitude: 39.9012, longitude: 41.2830, population: 8_700 },
+  { district: "YAKUTIYE", name: "Kurtuluş", latitude: 39.9205, longitude: 41.2705, population: 12_400 },
+  { district: "YAKUTIYE", name: "Ömer Nasuhi Bilmen", latitude: 39.9265, longitude: 41.2560, population: 18_900 },
+  { district: "PALANDOKEN", name: "Yunus Emre", latitude: 39.8930, longitude: 41.2545, population: 27_500 },
+  { district: "PALANDOKEN", name: "Hüseyin Avni Ulaş", latitude: 39.8875, longitude: 41.2705, population: 21_300 },
+  { district: "PALANDOKEN", name: "Abdurrahman Gazi", latitude: 39.8962, longitude: 41.2862, population: 16_800 },
+  { district: "PALANDOKEN", name: "Osmangazi", latitude: 39.8835, longitude: 41.2590, population: 19_600 },
+  { district: "PALANDOKEN", name: "Yenişehir", latitude: 39.8905, longitude: 41.2480, population: 24_100 },
+  { district: "PALANDOKEN", name: "Üniversite", latitude: 39.9000, longitude: 41.2420, population: 6_500 },
+  { district: "AZIZIYE", name: "Dadaşkent", latitude: 39.9195, longitude: 41.2235, population: 38_000 },
+  { district: "AZIZIYE", name: "Ilıca", latitude: 39.9535, longitude: 41.1085, population: 14_000 },
+];
+
+export interface FacilitySeed {
+  type: FacilityType;
+  name: string;
+  latitude: number;
+  longitude: number;
+}
+
+export const CRITICAL_FACILITIES: FacilitySeed[] = [
+  { type: "HOSPITAL", name: "Atatürk Üniversitesi Araştırma Hastanesi", latitude: 39.9017, longitude: 41.2483 },
+  { type: "HOSPITAL", name: "Bölge Eğitim ve Araştırma Hastanesi", latitude: 39.9125, longitude: 41.2622 },
+  { type: "HOSPITAL", name: "Erzurum Şehir Hastanesi", latitude: 39.8748, longitude: 41.2390 },
+  { type: "SCHOOL", name: "Erzurum Lisesi", latitude: 39.9076, longitude: 41.2774 },
+  { type: "SCHOOL", name: "Dadaşkent İlkokulu", latitude: 39.9188, longitude: 41.2248 },
+  { type: "SCHOOL", name: "Yenişehir Ortaokulu", latitude: 39.8912, longitude: 41.2498 },
+  { type: "TRANSPORT_HUB", name: "Erzurum Garı", latitude: 39.9196, longitude: 41.2690 },
+  { type: "TRANSPORT_HUB", name: "Şehirlerarası Otobüs Terminali", latitude: 39.9335, longitude: 41.2418 },
+  { type: "TRANSPORT_HUB", name: "Erzurum Havalimanı", latitude: 39.9565, longitude: 41.1702 },
+  { type: "ELDERLY_CARE", name: "Huzurevi Yaşlı Bakım Merkezi", latitude: 39.8968, longitude: 41.2705 },
+];
+
+export interface CategorySeed {
+  code: string;
+  group: CategoryGroup;
+  nameTr: string;
+  nameEn: string;
+  department: string;
+  baseWeight: number;
+  dedupRadiusM: number;
+  isWeatherSensitive: boolean;
+  icon: string;
+  color: string;
+}
+
+export const CATEGORIES: CategorySeed[] = [
+  // Altyapı
+  { code: "INFRA.WATER_LEAK", group: "INFRASTRUCTURE", nameTr: "Su borusu patlağı / sızıntı", nameEn: "Water main leak", department: "ESKI", baseWeight: 8, dedupRadiusM: 50, isWeatherSensitive: true, icon: "droplet", color: "#1D4ED8" },
+  { code: "INFRA.SEWER_OVERFLOW", group: "INFRASTRUCTURE", nameTr: "Kanalizasyon taşması", nameEn: "Sewer overflow", department: "ESKI", baseWeight: 8, dedupRadiusM: 50, isWeatherSensitive: true, icon: "waves", color: "#7C3AED" },
+  { code: "INFRA.MANHOLE", group: "INFRASTRUCTURE", nameTr: "Açık / kırık rögar kapağı", nameEn: "Open or broken manhole", department: "ESKI", baseWeight: 9, dedupRadiusM: 30, isWeatherSensitive: false, icon: "circle-alert", color: "#B91C1C" },
+  { code: "INFRA.STORM_DRAIN", group: "INFRASTRUCTURE", nameTr: "Tıkalı yağmur suyu ızgarası", nameEn: "Blocked storm drain", department: "ESKI", baseWeight: 6, dedupRadiusM: 50, isWeatherSensitive: true, icon: "grid", color: "#0891B2" },
+  // Atık
+  { code: "WASTE.CONTAINER_OVERFLOW", group: "WASTE", nameTr: "Taşan çöp konteyneri", nameEn: "Overflowing waste container", department: "TEMIZLIK", baseWeight: 5, dedupRadiusM: 50, isWeatherSensitive: false, icon: "trash", color: "#15803D" },
+  { code: "WASTE.ILLEGAL_DUMPING", group: "WASTE", nameTr: "Kaçak moloz / atık dökümü", nameEn: "Illegal dumping", department: "TEMIZLIK", baseWeight: 5, dedupRadiusM: 75, isWeatherSensitive: false, icon: "truck", color: "#4D7C0F" },
+  { code: "WASTE.DAMAGED_CONTAINER", group: "WASTE", nameTr: "Hasarlı konteyner", nameEn: "Damaged container", department: "TEMIZLIK", baseWeight: 3, dedupRadiusM: 30, isWeatherSensitive: false, icon: "package-x", color: "#65A30D" },
+  // Karayolu
+  { code: "ROAD.POTHOLE", group: "ROAD", nameTr: "Yol çukuru / asfalt bozulması", nameEn: "Pothole", department: "FEN", baseWeight: 7, dedupRadiusM: 50, isWeatherSensitive: true, icon: "construction", color: "#C2410C" },
+  { code: "ROAD.SIDEWALK", group: "ROAD", nameTr: "Kırık kaldırım / parke", nameEn: "Broken sidewalk", department: "FEN", baseWeight: 4, dedupRadiusM: 50, isWeatherSensitive: false, icon: "footprints", color: "#EA580C" },
+  { code: "ROAD.TRAFFIC_LIGHT", group: "ROAD", nameTr: "Arızalı trafik ışığı", nameEn: "Faulty traffic light", department: "ULASIM", baseWeight: 9, dedupRadiusM: 30, isWeatherSensitive: false, icon: "traffic-cone", color: "#DC2626" },
+  { code: "ROAD.SIGNAGE", group: "ROAD", nameTr: "Hasarlı / eksik trafik levhası", nameEn: "Damaged road sign", department: "ULASIM", baseWeight: 5, dedupRadiusM: 30, isWeatherSensitive: false, icon: "signpost", color: "#F97316" },
+  // Aydınlatma
+  { code: "LIGHT.STREETLIGHT", group: "LIGHTING", nameTr: "Yanmayan sokak lambası", nameEn: "Streetlight out", department: "AYDINLATMA", baseWeight: 5, dedupRadiusM: 50, isWeatherSensitive: false, icon: "lamp", color: "#CA8A04" },
+  { code: "LIGHT.EXPOSED_CABLE", group: "LIGHTING", nameTr: "Açıkta elektrik kablosu", nameEn: "Exposed electrical cable", department: "AYDINLATMA", baseWeight: 10, dedupRadiusM: 30, isWeatherSensitive: false, icon: "zap", color: "#A16207" },
+  // Park
+  { code: "PARK.PLAYGROUND", group: "PARKS", nameTr: "Hasarlı oyun grubu", nameEn: "Damaged playground", department: "PARK", baseWeight: 4, dedupRadiusM: 50, isWeatherSensitive: false, icon: "trees", color: "#16A34A" },
+  // Meteorolojik olaylar
+  { code: "WEATHER.FLOOD", group: "WEATHER", nameTr: "Su baskını / göllenme", nameEn: "Flooding", department: "AFET", baseWeight: 9, dedupRadiusM: 75, isWeatherSensitive: true, icon: "cloud-rain", color: "#2563EB" },
+  { code: "WEATHER.ICE", group: "WEATHER", nameTr: "Buzlanma (yol / kaldırım)", nameEn: "Icy road or pavement", department: "AFET", baseWeight: 7, dedupRadiusM: 75, isWeatherSensitive: true, icon: "snowflake", color: "#0EA5E9" },
+  { code: "WEATHER.SNOW_BLOCKED", group: "WEATHER", nameTr: "Kar nedeniyle kapanan yol", nameEn: "Road blocked by snow", department: "AFET", baseWeight: 8, dedupRadiusM: 100, isWeatherSensitive: true, icon: "cloud-snow", color: "#38BDF8" },
+  { code: "WEATHER.ICICLE", group: "WEATHER", nameTr: "Tehlikeli saçak buzu", nameEn: "Dangerous icicles", department: "AFET", baseWeight: 8, dedupRadiusM: 30, isWeatherSensitive: true, icon: "triangle-alert", color: "#0284C7" },
+  { code: "WEATHER.TREE_FALL", group: "WEATHER", nameTr: "Devrilen ağaç / dal", nameEn: "Fallen tree", department: "PARK", baseWeight: 7, dedupRadiusM: 50, isWeatherSensitive: true, icon: "tree-pine", color: "#166534" },
+];
+
+/** Tekilleştirme (merge) açık olan gruplar */
+export const MERGE_ENABLED_GROUPS: CategoryGroup[] = ["INFRASTRUCTURE", "WASTE", "ROAD", "LIGHTING", "WEATHER"];
+
+export interface TeamSeed {
+  department: string;
+  name: string;
+  district: string | null;
+  vehicleCode: string;
+}
+
+export const TEAMS: TeamSeed[] = [
+  { department: "FEN", name: "Asfalt Ekibi 1", district: "YAKUTIYE", vehicleCode: "25 FEN 101" },
+  { department: "FEN", name: "Asfalt Ekibi 2", district: "PALANDOKEN", vehicleCode: "25 FEN 102" },
+  { department: "FEN", name: "Kaldırım ve Parke Ekibi", district: null, vehicleCode: "25 FEN 110" },
+  { department: "ESKI", name: "Kanal Açma Ekibi", district: null, vehicleCode: "25 ESK 201" },
+  { department: "ESKI", name: "Su Arıza Ekibi", district: null, vehicleCode: "25 ESK 205" },
+  { department: "TEMIZLIK", name: "Çöp Toplama — Merkez", district: "YAKUTIYE", vehicleCode: "25 TMZ 301" },
+  { department: "TEMIZLIK", name: "Çöp Toplama — Palandöken", district: "PALANDOKEN", vehicleCode: "25 TMZ 302" },
+  { department: "TEMIZLIK", name: "Moloz ve Konteyner Ekibi", district: null, vehicleCode: "25 TMZ 310" },
+  { department: "AYDINLATMA", name: "Aydınlatma Bakım Ekibi", district: null, vehicleCode: "25 ELK 401" },
+  { department: "ULASIM", name: "Sinyalizasyon Ekibi", district: null, vehicleCode: "25 ULS 501" },
+  { department: "PARK", name: "Ağaç Bakım Ekibi", district: null, vehicleCode: "25 PRK 601" },
+  { department: "AFET", name: "Karla Mücadele Ekibi 1", district: "YAKUTIYE", vehicleCode: "25 AFT 701" },
+  { department: "AFET", name: "Karla Mücadele Ekibi 2", district: "PALANDOKEN", vehicleCode: "25 AFT 702" },
+];
+
+/**
+ * Sentetik veri senaryoları — analiz ekranlarında anlamlı desenler oluşturmak için.
+ * `daysAgo` olayların kaç gün önce yaşandığını, `delayFactor` çözüm süresinin SLA'ya göre
+ * kaç kat uzadığını, `chain` ise aynı noktada çözülüp tekrar eden (kronik) zinciri ifade eder.
+ */
+export interface ScenarioSeed {
+  key: string;
+  label: string;
+  category: string;
+  center: { latitude: number; longitude: number };
+  spreadM: number;
+  /** Her olayın kaç gün önce bildirildiği */
+  daysAgo: number[];
+  delayFactor: number;
+  /** true: tüm olaylar aynı noktada çözülüp tekrar eden zincir */
+  chain: boolean;
+  reportsPerIssue: [number, number];
+}
+
+export const SCENARIOS: ScenarioSeed[] = [
+  {
+    key: "gar-flood",
+    label: "Gar Kavşağı altgeçidi — yağış sonrası tekrarlayan su baskını",
+    category: "WEATHER.FLOOD",
+    center: { latitude: 39.9183, longitude: 41.2702 },
+    spreadM: 15,
+    daysAgo: [110, 75, 40, 6],
+    delayFactor: 1.6,
+    chain: true,
+    reportsPerIssue: [6, 14],
+  },
+  {
+    key: "cumhuriyet-potholes",
+    label: "Cumhuriyet Caddesi — yoğun yol çukuru bildirimi",
+    category: "ROAD.POTHOLE",
+    center: { latitude: 39.9058, longitude: 41.2745 },
+    spreadM: 260,
+    daysAgo: [118, 102, 88, 70, 55, 41, 29, 24, 19, 15, 11, 8, 5, 2],
+    delayFactor: 1.2,
+    chain: false,
+    reportsPerIssue: [1, 5],
+  },
+  {
+    key: "carsi-waste",
+    label: "Taşmağazalar / Çarşı — sık taşan konteynerler",
+    category: "WASTE.CONTAINER_OVERFLOW",
+    center: { latitude: 39.9046, longitude: 41.2790 },
+    spreadM: 120,
+    daysAgo: [60, 45, 28, 26, 23, 21, 18, 16, 14, 12, 10, 8, 6, 4, 3, 1],
+    delayFactor: 0.7,
+    chain: false,
+    reportsPerIssue: [1, 4],
+  },
+  {
+    key: "dadaskent-lights",
+    label: "Dadaşkent — çözümü geciken aydınlatma arızaları",
+    category: "LIGHT.STREETLIGHT",
+    center: { latitude: 39.9203, longitude: 41.2228 },
+    spreadM: 220,
+    daysAgo: [27, 24, 21, 19, 16, 13, 9, 4],
+    delayFactor: 3.5,
+    chain: false,
+    reportsPerIssue: [1, 3],
+  },
+  {
+    key: "yenisehir-sewer",
+    label: "Yenişehir — çözülüp tekrar eden kanalizasyon taşması",
+    category: "INFRA.SEWER_OVERFLOW",
+    center: { latitude: 39.8908, longitude: 41.2502 },
+    spreadM: 12,
+    daysAgo: [80, 52, 25, 3],
+    delayFactor: 1.1,
+    chain: true,
+    reportsPerIssue: [2, 6],
+  },
+  {
+    key: "kayakyolu-ice",
+    label: "Kayakyolu — aralık ayı buzlanma kümesi",
+    category: "WEATHER.ICE",
+    center: { latitude: 39.8852, longitude: 41.2722 },
+    spreadM: 320,
+    daysAgo: [13, 12, 10, 9, 7, 5, 4, 2, 1],
+    delayFactor: 1.4,
+    chain: false,
+    reportsPerIssue: [1, 6],
+  },
+  {
+    key: "kale-icicles",
+    label: "Kale / Havuzbaşı — tarihi yapılarda saçak buzu",
+    category: "WEATHER.ICICLE",
+    center: { latitude: 39.9068, longitude: 41.2722 },
+    spreadM: 150,
+    daysAgo: [9, 7, 5, 3, 1],
+    delayFactor: 1.0,
+    chain: false,
+    reportsPerIssue: [1, 4],
+  },
+  {
+    key: "kampus-sidewalk",
+    label: "Atatürk Üniversitesi kampüsü — kırık kaldırımlar",
+    category: "ROAD.SIDEWALK",
+    center: { latitude: 39.9002, longitude: 41.2440 },
+    spreadM: 260,
+    daysAgo: [50, 33, 22, 17, 9, 6],
+    delayFactor: 1.8,
+    chain: false,
+    reportsPerIssue: [1, 3],
+  },
+  {
+    key: "abdurrahmangazi-dumping",
+    label: "Abdurrahman Gazi — kaçak moloz dökümü, yavaş müdahale",
+    category: "WASTE.ILLEGAL_DUMPING",
+    center: { latitude: 39.8960, longitude: 41.2862 },
+    spreadM: 160,
+    daysAgo: [29, 23, 17, 12, 6],
+    delayFactor: 2.6,
+    chain: false,
+    reportsPerIssue: [1, 3],
+  },
+];
+
+/** Yoğun yağış günleri (kaç gün önce) — su baskını senaryosuyla uyumlu */
+export const HEAVY_RAIN_DAYS_AGO = [110, 75, 40, 6, 52, 80, 25];
+
+export const FIRST_NAMES = [
+  "Ahmet", "Mehmet", "Ayşe", "Fatma", "Mustafa", "Zeynep", "Emre", "Elif", "Hüseyin", "Merve",
+  "Yusuf", "Büşra", "Ömer", "Kübra", "İbrahim", "Esra", "Kerem", "Selin", "Murat", "Hatice",
+  "Burak", "Rabia", "Furkan", "Seda", "Oğuz", "Tuğba", "Serkan", "Gamze", "Enes", "Nur",
+];
+
+export const LAST_NAMES = [
+  "Yılmaz", "Kaya", "Demir", "Çelik", "Şahin", "Yıldız", "Aydın", "Öztürk", "Arslan", "Doğan",
+  "Kılıç", "Aslan", "Çetin", "Kara", "Koç", "Kurt", "Özdemir", "Polat", "Tekin", "Erdem",
+];

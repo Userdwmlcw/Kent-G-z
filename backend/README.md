@@ -1,0 +1,173 @@
+# KentGöz API (backend)
+
+Node.js 22 · TypeScript (strict) · Fastify 5 · Prisma 7 · PostgreSQL 16 + PostGIS 3 · H3
+
+## Kurulum
+
+```bash
+cp .env.example .env
+```
+
+```bash
+npm install
+```
+
+`npm install` sonunda Prisma Client otomatik üretilir (`src/generated/prisma`). Veritabanını hazırlamak için:
+
+```bash
+npm run db:deploy
+```
+
+```bash
+npm run db:seed
+```
+
+```bash
+npm run dev
+```
+
+| Komut | Açıklama |
+|---|---|
+| `npm run dev` | Geliştirme sunucusu (otomatik yeniden başlatma) |
+| `npm run build` / `npm start` | Üretim derlemesi ve çalıştırma |
+| `npm run typecheck` | Strict TypeScript kontrolü |
+| `npm test` | Birim + entegrasyon testleri (gerçek PostGIS veritabanında) |
+| `npm run db:migrate` | Şema değişikliğinden yeni migration üretir |
+| `npm run db:deploy` | Migration'ları uygular |
+| `npm run db:seed` | Erzurum pilot verisini yükler (**mevcut veriyi siler**) |
+
+Testler `TEST_DATABASE_URL` (varsayılan `postgresql://postgres:postgres@localhost:5432/kentgoz_test`) veritabanını kullanır ve çalışmadan önce migration'ları uygular. Veritabanında PostGIS eklentisinin kurulu olması gerekir.
+
+## Demo hesapları (seed sonrası)
+
+Tüm hesapların şifresi: `KentGoz!2026`
+
+| Rol | E-posta |
+|---|---|
+| Yönetici | `admin@kentgoz.test` |
+| Operatör | `operator@kentgoz.test` |
+| Analist | `analist@kentgoz.test` |
+| Birim yöneticisi | `mudur.fen@kentgoz.test`, `mudur.eski@kentgoz.test`, `mudur.temizlik@kentgoz.test`, `mudur.aydinlatma@kentgoz.test`, `mudur.ulasim@kentgoz.test`, `mudur.park@kentgoz.test`, `mudur.afet@kentgoz.test` |
+| Saha ekibi | `saha{N}.1@kentgoz.test`, `saha{N}.2@kentgoz.test` (N = 1–13, ekip sırası `prisma/seed-data/erzurum.ts` içinde) |
+| Vatandaş | `vatandas1@kentgoz.test` … `vatandas30@kentgoz.test` |
+
+## Seed verisi — Erzurum
+
+- 3 ilçe, 15 mahalle, 10 kritik tesis (hastane, okul, gar, havalimanı); koordinatlar yaklaşıktır
+- 7 birim (Fen İşleri, ESKİ, Temizlik, Aydınlatma, Ulaşım, Park ve Bahçeler, Karla Mücadele/Afet), 13 saha ekibi
+- 19 kategori; tekilleştirme Altyapı, Atık, Karayolu, Aydınlatma ve Meteorolojik gruplarda açık, Park grubunda kapalı
+- Son 120 güne yayılmış ~210 sorun, ~500 vatandaş bildirimi. Analizlerde görünecek **senaryolar**:
+  - Gar Kavşağı altgeçidi: her yoğun yağışta tekrarlayan su baskını (kronik zincir)
+  - Yenişehir: çözülüp tekrar eden kanalizasyon taşması
+  - Dadaşkent: çözümü geciken aydınlatma arızaları
+  - Taşmağazalar / Çarşı: sık taşan konteynerler
+  - Abdurrahman Gazi: yavaş müdahale edilen kaçak moloz dökümü
+  - Kayakyolu buzlanma ve Kale çevresi saçak buzu kümeleri (aralık ayı)
+  - Cumhuriyet Caddesi yol çukurları, kampüs kaldırımları
+- 121 günlük hava gözlemi, yoğun yağış uyarıları ve **şu an aktif bir don uyarısı** (yeni buzlanma bildirimleri öncelik puanında +5 alır)
+
+## Yanıt zarfı
+
+Tüm uç noktalar aynı yapıyı döner:
+
+```json
+{ "success": true, "data": { } }
+```
+
+```json
+{ "success": false, "error": { "code": "OUT_OF_SERVICE_AREA", "message": "Bildirilen konum belediye hizmet alanı dışında." } }
+```
+
+Doğrulama hatalarında `error.details` alan bazlı ayrıntıları içerir. Hata kodları: `src/lib/errors.ts`.
+
+## Uç noktalar (`/api/v1`)
+
+| Metod | Yol | Rol | Açıklama |
+|---|---|---|---|
+| POST | `/auth/login` | herkes | JWT erişim anahtarı |
+| GET | `/auth/me` | oturum | Kullanıcı bilgisi ve ekip üyelikleri |
+| POST | `/reports/check-duplicates` | oturum | Gönderim öncesi yakındaki açık kayıtlar |
+| POST | `/reports` | oturum | Yeni bildirim (JSON veya multipart + `photos`); `Idempotency-Key` başlığı desteklenir |
+| GET | `/reports/mine` | oturum | Bildirimlerim (cursor sayfalama) |
+| GET | `/analytics/blind-spots` | analist, operatör, birim yön., yönetici | Kör nokta analizi + ısı haritası katmanı |
+| POST | `/work-orders/:issueId/assign` | operatör, birim yön., yönetici | Ekibe atama / yeniden atama |
+| POST | `/work-orders/:issueId/start` | saha, birim yön., yönetici | İşe başla |
+| POST | `/work-orders/:issueId/resolve` | saha, birim yön., yönetici | multipart: `resolutionNote`, `afterPhotos` (≥1), `beforePhotos` |
+| GET | `/work-orders/mine` | saha | Ekibime atanmış açık işler |
+| GET | `/notifications` | oturum | Uygulama içi bildirimler |
+| POST | `/notifications/:id/read` | oturum | Okundu işaretle |
+| GET | `/media/*` | oturum | Fotoğraf (vatandaş yalnızca kendi bildirdiği kayıtların fotoğraflarını görür) |
+| GET | `/health`, `/ready` | herkes | Canlılık / hazır olma |
+
+## Çekirdek servisler
+
+### `createOrMergeReport` — `src/modules/reports/report.service.ts`
+
+1. Konumun hizmet alanında olup olmadığını, GPS doğruluğunu (±100 m), e-posta doğrulamasını ve saatlik kotayı kontrol eder.
+2. `Idempotency-Key` daha önce işlendiyse aynı sonucu döner; ağ kesintisinde çift kayıt oluşmaz.
+3. Fotoğrafları EXIF'ten (konum, cihaz bilgisi) arındırıp WebP olarak yeniden kodlar.
+4. İşlem içinde, noktanın yarıçap dairesine değen H3 r7 hücrelerini kategoriyle birlikte **danışma kilidiyle** (advisory lock) kilitler. Böylece aynı anda gelen bildirimlerin ikisi birden yeni kayıt açamaz (testte 6 eşzamanlı bildirim → 1 kayıt).
+5. PostGIS `ST_DWithin` ile kategori yarıçapındaki (varsayılan 50 m) en yakın **açık** kaydı arar:
+   - **Bulursa birleştirir:** `reportCount` +1 olur, `priorityScore` yeniden hesaplanır (yalnızca yukarı yönde); öncelik sınıfı yükselirse SLA süreleri kısalır. Aynı vatandaş ikinci kez bildirirse sayaç artmaz (`ALREADY_REPORTED`).
+   - **Bulamazsa yeni kayıt açar:** Aynı noktada son 90 günde çözülmüş bir kayıt varsa yeni kaydı onun **tekrarı** olarak işaretler (`recurrenceOfId`, kronik nokta zinciri). Mahalle, kritik tesis yakınlığı ve aktif hava uyarısı puana yansır.
+
+**Öncelik puanı (0–100):** kategori ağırlığı ×4 (≤40) + 7·log₂(bildirim) (≤20) + destek (≤5) + vatandaş aciliyeti (≤5) + kritik tesis (10) + hava uyarısı (5/8/10) + tekrar (≤10). Eşikler: P1 ≥75, P2 ≥55, P3 ≥35, altı P4.
+
+Örnek yanıt (seed verisinde Kayakyolu'na yapılan buzlanma bildirimi, 32 m uzaktaki açık kayda birleşti):
+
+```json
+{
+  "success": true,
+  "data": {
+    "outcome": "MERGED",
+    "issue": { "trackingCode": "KG-26-6AQ38P6Q", "status": "IN_PROGRESS", "priority": "P3",
+               "priorityScore": 45, "reportCount": 2, "neighbourhood": "Hüseyin Avni Ulaş" },
+    "merge": { "distanceM": 32.2, "previousPriorityScore": 38, "priorityEscalated": false },
+    "priorityBreakdown": { "category": 28, "reports": 7, "supports": 0, "urgency": 5,
+                           "criticalFacility": 0, "weather": 5, "recurrence": 0 }
+  }
+}
+```
+
+### `detectBlindSpots` — `src/modules/analytics/blind-spot.service.ts`
+
+Son N günün (varsayılan 30) kayıtlarını ve pencereden önce açılıp hâlâ gecikmede olan kayıtları, eşit alanlı **H3 altıgen hücrelerine** (varsayılan r9 ≈ 0,1 km²) yerleştirir. Her hücre için:
+
+```
+yoğunlukSkoru = 100 × (0.45·sıklık + 0.30·gecikme + 0.15·tekrar + 0.10·vatandaş baskısı)
+```
+
+- **sıklık:** log(1+sorun) / log(1+en yoğun hücre)
+- **gecikme:** 0.6·gecikme oranı + 0.4·min(1, ort. gecikme / 72 saat)
+- **tekrar:** min(1, tekrar sayısı / 3)
+- **baskı:** log(1+bildirim) / log(1+en yüksek bildirim)
+
+Hücreye gerekçe etiketleri atanır (`FREQUENT_FAILURES`, `DELAYED_RESOLUTION`, `RECURRING`, `HIGH_CITIZEN_PRESSURE`) ve kent ortalamasına göre z-skoru hesaplanır. Yanıtta üç katman bulunur:
+
+- `heatmap.points`: `[enlem, boylam, yoğunluk 0–1]`, Leaflet.heat ve deck.gl HeatmapLayer ile uyumlu
+- `hexagons`: GeoJSON altıgen koroplet katmanı
+- `blindSpots`: skora göre sıralı kör nokta listesi (mahalle, baskın kategori, metrikler)
+
+Parametreler: `days`, `resolution` (7–10), `groups=ROAD,WASTE`, `categoryIds`, `minScore`, `limit`, `includeBacklog`. Birim yöneticisi yalnızca kendi biriminin verisini görür.
+
+Seed verisinde ilk sıradaki sonuçlar: Abdurrahman Gazi kaçak moloz dökümü (sık + gecikmeli), Dadaşkent aydınlatma (gecikmeli), Lalapaşa çarşı konteynerleri (sık).
+
+### `assignAndResolveWorkOrder` — `src/modules/work-orders/work-order.service.ts`
+
+Tek giriş noktası, üç komut:
+
+| Komut | Kim | Geçiş | Yan etkiler |
+|---|---|---|---|
+| `ASSIGN` | Operatör, birim yöneticisi (yalnızca kendi birimi), yönetici | NEW/VERIFIED/REOPENED/ON_HOLD/ASSIGNED/IN_PROGRESS → ASSIGNED (NEW ise önce VERIFIED kaydı düşer) | Önceki atama kapanır, `Assignment` kaydı açılır, ekip üyelerine görev ve vatandaşlara "ekibe yönlendirildi" bildirimi gider |
+| `START` | Atanan ekibin üyesi | ASSIGNED/ON_HOLD → IN_PROGRESS | Vatandaşlara "ekip sahada" bildirimi |
+| `RESOLVE` | Atanan ekibin üyesi | ASSIGNED/IN_PROGRESS → RESOLVED | En az 1 "sonrası" fotoğrafı ve ≥10 karakter not zorunlu; fotoğraflar EXIF'ten arındırılır; SLA ihlali kesinleşir; tüm takipçi vatandaşlara fotoğraf bağlantılı çözüm bildirimi ve 7 günlük itiraz süresi bilgisi gider |
+
+Her komut satırı `FOR UPDATE` ile kilitler ve `version` alanıyla iyimser kilitleme uygular. Eski sürümle yapılan değişiklik `409 VERSION_CONFLICT` döner. Tüm durum değişiklikleri `issue_status_history` ve `audit_logs` tablolarına yazılır. Bildirimler commit'ten sonra alan olayı (domain event) olarak yayınlanır; WebSocket kanalı bir sonraki aşamada bu olaylara bağlanacak.
+
+## Veritabanı notları
+
+- Şemanın tek doğruluk kaynağı `prisma/schema.prisma`.
+- `issues.location` ve `critical_facilities.location`, `latitude`/`longitude` kolonlarından **GENERATED ALWAYS** olarak üretilen `geography(Point, 4326)` kolonlarıdır ve GiST indekslidir. Uygulama yalnızca enlem/boylam yazar.
+- Her kayıtta H3 indeksleri (`h3_r7`, `h3_r9`, `h3_r10`) yazım anında saklanır; ısı haritası ve tekrar analizinde gruplama anahtarıdır.
+- Mahalle ataması önce sınır poligonuna (`neighbourhoods.boundary`, GeoJSON içe aktarımıyla doldurulur), poligon yoksa en yakın mahalle merkezine göre yapılır.
+- Fotoğraflar `UPLOAD_DIR` altına yazılır (`StorageDriver` arayüzü; üretimde S3/MinIO sürücüsüyle değiştirilebilir).
