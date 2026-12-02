@@ -35,7 +35,9 @@ npm run dev
 | `npm run db:migrate` | Şema değişikliğinden yeni migration üretir |
 | `npm run db:deploy` | Migration'ları uygular |
 | `npm run db:seed` | Erzurum pilot verisini yükler (**mevcut veriyi siler**) |
-| `npm run demo:field` | Sahadaki ekiplerin konum zamanını tazeler (seed'den 45 dk sonra sunum öncesi) |
+| `npm run demo:field` | Sahadaki ekiplerin ve uçuştaki dronların konum zamanını tazeler (sunum öncesi) |
+| `npm run sim:sensors -- [tur] [saniye]` | Konteyner sensörlerini taklit eder: her turda doluluk okumaları gönderir (`X-Device-Key`) |
+| `npm run sim:drone -- [DRN-kodu] [rota]` | Drone istasyonunu taklit eder: görevi alır, telemetri ve görüntülü tespit gönderir, görevi kapatır. Rotalar: `palandoken`, `carsi`, `dadaskent` |
 
 Testler `TEST_DATABASE_URL` (varsayılan `postgresql://postgres:postgres@localhost:5432/kentgoz_test`) veritabanını kullanır ve çalışmadan önce migration'ları uygular. Veritabanında PostGIS eklentisinin kurulu olması gerekir.
 
@@ -56,7 +58,7 @@ Tüm hesapların şifresi: `KentGoz!2026`
 
 - 3 ilçe, 15 mahalle, 10 kritik tesis (hastane, okul, gar, havalimanı); koordinatlar yaklaşıktır
 - 7 birim (Fen İşleri, ESKİ, Temizlik, Aydınlatma, Ulaşım, Park ve Bahçeler, Karla Mücadele/Afet), 13 saha ekibi
-- 19 kategori; tekilleştirme Altyapı, Atık, Karayolu, Aydınlatma ve Meteorolojik gruplarda açık, Park grubunda kapalı
+- 24 kategori; tekilleştirme Altyapı, Atık, Karayolu, Aydınlatma ve Meteorolojik gruplarda açık, Park grubunda kapalı
 - Son 120 güne yayılmış ~210 sorun, ~500 vatandaş bildirimi. Analizlerde görünecek **senaryolar**:
   - Gar Kavşağı altgeçidi: her yoğun yağışta tekrarlayan su baskını (kronik zincir)
   - Yenişehir: çözülüp tekrar eden kanalizasyon taşması
@@ -65,6 +67,8 @@ Tüm hesapların şifresi: `KentGoz!2026`
   - Abdurrahman Gazi: yavaş müdahale edilen kaçak moloz dökümü
   - Kayakyolu buzlanma ve Kale çevresi saçak buzu kümeleri (aralık ayı)
   - Cumhuriyet Caddesi yol çukurları, kampüs kaldırımları
+- 37 akıllı konteyner (48 saatlik okuma geçmişi; biri çevrimdışı), dolu olanlar için otomatik açılmış toplama görevleri; Çarşı ve Dadaşkent'te yol kenarı çöp kirliliği senaryoları
+- 3 drone (Kartal-1 kış gözetimi uçuşta, Kartal-2 temizlik, Kartal-3 ulaşım), tamamlanmış görevler ve görüntülü 10 tespit (biri otomatik onaylı, biri yanlış alarm)
 - 121 günlük hava gözlemi, yoğun yağış uyarıları ve **şu an aktif bir don uyarısı** (yeni buzlanma bildirimleri öncelik puanında +5 alır)
 
 ## Yanıt zarfı
@@ -109,7 +113,15 @@ Doğrulama hatalarında `error.details` alan bazlı ayrıntıları içerir. Hata
 | GET | `/work-orders/mine` | saha | Ekibime atanmış açık işler |
 | GET | `/notifications` | oturum | Uygulama içi bildirimler |
 | POST | `/notifications/:id/read` | oturum | Okundu işaretle |
-| GET | `/media/*` | oturum | Fotoğraf (vatandaş yalnızca kendi bildirdiği kayıtların fotoğraflarını görür) |
+| GET | `/media/*` | oturum | Fotoğraf (vatandaş yalnızca kendi bildirdiği kayıtların fotoğraflarını görür; incelemedeki drone görüntüleri yalnızca personele) |
+| GET | `/waste/overview` | personel | Atık KPI'ları (dolu, dolmak üzere, açık görev, medyan müdahale, sensör sorunları) ve yol kenarı kirlilik noktaları + öneriler |
+| GET | `/waste/containers` · `/waste/containers/:id` | personel | Konteynerler: doluluk, durum, dolma hızı, tahmini dolma, aktif görev; ayrıntıda 72 saatlik okumalar ve 60 m içindeki kirlilik bildirimleri |
+| POST | `/waste/containers/:id/dispatch` | operatör, birim yön., yönetici | Elle toplama görevi (`teamId` verilmezse en uygun ekip) |
+| GET | `/drones` · `/drones/missions` · POST `/drones/missions` | personel / operatör | Filo durumu, uçuş görevleri, görev planlama |
+| GET | `/drones/detections?status=` | personel | Tespit kuyruğu (PENDING_REVIEW / CONFIRMED / DISMISSED / ALL) |
+| POST | `/drones/detections/:id/confirm` · `/dismiss` | operatör, birim yön., yönetici | Tespiti işe dönüştür (`assignTeamId` ile aynı adımda ekibe gönder) ya da yanlış alarm olarak kapat |
+| POST | `/iot/containers/readings` | cihaz (`X-Device-Key`) | Sensör okumaları (toplu, ≤500) |
+| POST | `/iot/drones/:code/telemetry` · GET `/iot/drones/:code/mission` · POST `.../missions/:id/complete` · POST `/iot/drones/:code/detections` | drone istasyonu (`X-Device-Key`) | Telemetri, sıradaki görev, görev kapama, görüntülü tespitler (≤20, base64 ≤6 MB) |
 | GET | `/health`, `/ready` | herkes | Canlılık / hazır olma |
 
 ## Çekirdek servisler
@@ -193,6 +205,21 @@ Her komut satırı `FOR UPDATE` ile kilitler ve `version` alanıyla iyimser kili
 - `createStaffReport` (`src/modules/operations/operations.service.ts`): merkez personelinin raporu `createOrMergeReport` ile aynı algoritmadan geçer. Kanal `CAMERA` veya `STAFF_OBSERVATION` olur, saatlik kotadan muaftır. Kameradan geldiyse kamera gözlemi yazılır ve sorunla ilişkilendirilir. `assignTeamId` verilirse iş aynı adımda atanır; birleşilen kayıt zaten o ekipteyse atama atlanır ve nedeni döner.
 - `issues.origin_channel` kaydı ilk açan kanalı (vatandaş / kamera / merkez) saklar; `reports.camera_id` kanıtın hangi kameradan geldiğini gösterir.
 - `cameras` + `camera_observations`: yayın türü (HLS / MJPEG / SNAPSHOT / SIMULATED), son durum ve gözlem geçmişi. Seed'de Erzurum'un 12 noktasında simülasyon kameraları var.
+
+### Akıllı atık yönetimi — `src/modules/waste/waste.service.ts`
+
+- Sensör okuması geldiğinde (`ingestReadings`) son boşaltmadan bu yana okumalara **en küçük kareler** doğrusu uydurulur: dolma hızı (%/saat) ve **tahmini dolma zamanı**. Dolulukta ≥30 puanlık ani düşüş boşaltma kabul edilir. Bilinmeyen sensör ve yinelenen okuma ayrı raporlanır.
+- **Görev açma kuralı**: doluluk `fullThreshold` (varsayılan %85) üstündeyse ya da %70 üstünde olup `PREDICTIVE_DISPATCH_HOURS` (3 saat) içinde dolacaksa **önleyici** toplama görevi açılır. Görev `IOT_SENSOR` kanalıyla `createStaffReport` üzerinden geçer (birleştirme, öncelik, ekip seçimi aynıdır), sistem kullanıcısı "KentGöz Otomasyon" adına açılır ve 400 m içindeki dolmak üzere olan konteynerler aynı tura önerilir. Bir konteynerin aynı anda tek açık görevi olur.
+- Ekip görevi kapatınca konteyner otomatik olarak boşaltılmış sayılır (doluluk %5, `MANUAL` okuma).
+- **Yol kenarı / konteyner dışı çöp** (`WASTE.LITTERING`): bildirim 40 m içindeki dolu konteynerin yanındaysa hemen toplama açılır. Genel bakış, 60 günlük kirlilik bildirimlerini konteyner çevresi ve **konteynersiz** noktalar olarak gruplar ve öneri üretir (konteyner ekle, toplama sıklığını artır, levha + kamera denetimi).
+- 6 saattir okuma göndermeyen sensör `OFFLINE`, %20 altı pil "düşük pil" sayılır.
+
+### Drone gözetimi — `src/modules/drones/drone.service.ts`
+
+- Drone istasyonu cihaz anahtarıyla telemetri (konum, irtifa, yön, pil) gönderir ve sıradaki görevi çeker. Görevler hazır rotalardan veya API'den planlanır.
+- Görüntü analizi (istasyonda çalışan model; bu projede simülasyon) şu türleri tespit eder: kar birikimi, karla kapanan yol, buzlanma, çatı buzu, **yol kenarı çöp**, kaçak döküm, taşan konteyner, su baskını, yol hasarı, devrilen ağaç, **trafik sıkışıklığı**. Her tür bir kategoriye eşlenir.
+- Görüntü sunucuda EXIF'ten arındırılıp WebP'ye çevrilir. Tespit **operatör onay kuyruğuna** düşer; operatör kategori ve konuma göre sıralanan ekiplerden birini (önerilen seçili) seçip onaylar ve kayıt `DRONE` kanalıyla, görüntü kanıt olarak eklenmiş şekilde açılır. Model güveni `DRONE_AUTO_CONFIRM_CONFIDENCE` (0,92) üstündeyse onay beklenmez.
+- Cihaz anahtarları `IOT_SENSOR_KEY` ve `DRONE_STATION_KEY` sabit zamanlı karşılaştırılır (`timingSafeEqual`).
 
 ### Akıllı sınıflandırma — `src/modules/triage/`
 

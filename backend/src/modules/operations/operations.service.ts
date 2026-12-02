@@ -13,6 +13,8 @@ export interface StaffReportInput extends Omit<CreateReportInput, "channel" | "i
   /** Verilirse sorun aynı adımda bu ekibe atanır */
   assignTeamId?: string | undefined;
   assignNote?: string | undefined;
+  /** Kanal: varsayılan kameradan CAMERA, değilse STAFF_OBSERVATION; sensör/drone kendi kanalını verir */
+  channel?: ReportChannel | undefined;
 }
 
 export interface StaffReportResult {
@@ -50,12 +52,12 @@ export async function createStaffReport(ctx: ServiceContext, actor: Actor, input
     if (!team) throw notFound("Ekip");
   }
 
-  const { cameraId, observedCondition, assignTeamId, assignNote, ...rest } = input;
+  const { cameraId, observedCondition, assignTeamId, assignNote, channel, ...rest } = input;
   const report = await createOrMergeReport(ctx, actor, {
     ...rest,
     cameraId,
     isAnonymous: false,
-    channel: cameraId ? ReportChannel.CAMERA : ReportChannel.STAFF_OBSERVATION,
+    channel: channel ?? (cameraId ? ReportChannel.CAMERA : ReportChannel.STAFF_OBSERVATION),
   });
 
   if (cameraId) {

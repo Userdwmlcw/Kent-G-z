@@ -21,3 +21,13 @@ export const TaskMap = dynamic(() => import("./task-map"), {
   ssr: false,
   loading: () => <MapSkeleton label="Görev haritası yükleniyor…" />,
 });
+
+export const WasteMap = dynamic(() => import("./waste-map"), {
+  ssr: false,
+  loading: () => <MapSkeleton label="Konteyner haritası yükleniyor…" />,
+});
+
+export const DroneMap = dynamic(() => import("./drone-map"), {
+  ssr: false,
+  loading: () => <MapSkeleton label="Drone haritası yükleniyor…" />,
+});

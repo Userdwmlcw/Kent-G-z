@@ -14,6 +14,10 @@ import { mediaRoutes } from "./modules/media/media.routes.ts";
 import { notificationRoutes } from "./modules/notifications/notification.routes.ts";
 import { operationsRoutes } from "./modules/operations/operations.routes.ts";
 import { triageRoutes } from "./modules/triage/triage.routes.ts";
+import { droneRoutes } from "./modules/drones/drone.routes.ts";
+import { iotRoutes } from "./modules/iot/iot.routes.ts";
+import { registerWasteAutomation } from "./modules/waste/waste.service.ts";
+import { wasteRoutes } from "./modules/waste/waste.routes.ts";
 import { reportRoutes } from "./modules/reports/report.routes.ts";
 import { workOrderRoutes } from "./modules/work-orders/work-order.routes.ts";
 import { authPlugin } from "./plugins/auth.ts";
@@ -76,6 +80,9 @@ export async function buildApp({ config, ctx, logger = true }: BuildAppOptions):
       await dispatchRoutes(api, ctx);
       await operationsRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await triageRoutes(api, ctx);
+      await wasteRoutes(api, ctx);
+      await droneRoutes(api, ctx);
+      await iotRoutes(api, ctx);
       await analyticsRoutes(api, ctx);
       await workOrderRoutes(api, ctx, config.MAX_PHOTOS_PER_REQUEST);
       await notificationRoutes(api, ctx);
@@ -83,6 +90,10 @@ export async function buildApp({ config, ctx, logger = true }: BuildAppOptions):
     },
     { prefix: "/api/v1" },
   );
+
+  // Atık otomasyonu: toplama çözüldü → konteyner boşaltıldı; kirlilik bildirimi → dolu konteynere toplama
+  const stopWaste = registerWasteAutomation(ctx, (msg, err) => app.log.error({ err }, msg));
+  app.addHook("onClose", async () => stopWaste());
 
   return app;
 }

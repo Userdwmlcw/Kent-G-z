@@ -1,13 +1,15 @@
 "use client";
 
-import { HeartPulse, Map, Video } from "lucide-react";
+import { HeartPulse, Map, Plane, Trash2, Video } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui/cn";
 
 const LINKS = [
   { href: "/komuta", label: "Komuta Haritası", icon: Map },
-  { href: "/kameralar", label: "Kamera İzleme", icon: Video },
+  { href: "/kameralar", label: "Kameralar", icon: Video },
+  { href: "/atik", label: "Atık", icon: Trash2 },
+  { href: "/drone", label: "Drone", icon: Plane },
   { href: "/rapor", label: "Kent Sağlığı", icon: HeartPulse },
 ];
 
@@ -29,7 +31,7 @@ export function OpsNav({ className }: { className?: string }) {
             )}
           >
             <Icon className="size-3.5" />
-            <span className="hidden sm:inline">{label}</span>
+            <span className="hidden xl:inline">{label}</span>
           </Link>
         );
       })}

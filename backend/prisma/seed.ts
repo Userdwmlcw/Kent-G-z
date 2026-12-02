@@ -35,10 +35,22 @@ import { createPrismaClient } from "../src/lib/prisma.ts";
 import { generateTrackingCode } from "../src/lib/tracking-code.ts";
 import { computePriority } from "../src/modules/issues/priority.ts";
 import { triage } from "../src/modules/triage/classifier.ts";
+import { DomainEventBus } from "../src/lib/domain-events.ts";
+import type { ServiceContext } from "../src/lib/service-context.ts";
+import { confirmDetection } from "../src/modules/drones/drone.service.ts";
+import { systemActor } from "../src/modules/iot/system-actor.ts";
+import { processImage } from "../src/modules/media/image-processing.ts";
+import { LocalDiskStorage, newImageKey } from "../src/modules/media/storage.ts";
+import { ingestReadings, type SensorReadingInput } from "../src/modules/waste/waste.service.ts";
+import { aerialImage, type AerialType } from "./sim/aerial-image.ts";
 import { computeSlaDueDates, DEFAULT_SLA } from "../src/modules/issues/sla.ts";
 import {
   CAMERAS,
   CATEGORIES,
+  CONTAINER_CLUSTERS,
+  DRONE_BASE,
+  DRONE_ROUTES,
+  DRONES,
   CRITICAL_FACILITIES,
   DEPARTMENTS,
   DEPOTS,
@@ -423,7 +435,7 @@ async function main(): Promise<void> {
     }
   }
 
-  const backgroundCategories = CATEGORIES.filter((c) => c.code !== "WEATHER.FLOOD");
+  const backgroundCategories = CATEGORIES.filter((c) => c.code !== "WEATHER.FLOOD" && c.code !== "WASTE.CONTAINER_FULL");
   for (let i = 0; i < BACKGROUND_ISSUES; i++) {
     const daysAgo = randInt(0, HISTORY_DAYS);
     const winter = daysAgo <= 25;
@@ -449,6 +461,161 @@ async function main(): Promise<void> {
   }
 
   await builder.persist();
+
+  // Servis bağlamı: sensör ve drone verisi gerçek alım servislerinden geçer (otomasyon dahil)
+  const ctx: ServiceContext = {
+    prisma,
+    storage: new LocalDiskStorage(config.UPLOAD_DIR),
+    events: new DomainEventBus(),
+    config,
+    now: () => new Date(),
+  };
+
+  // Akıllı konteynerler ve sensör geçmişi --------------------------------------------
+  console.log("🗑️  Akıllı konteynerler ve 48 saatlik sensör geçmişi...");
+  const placements = [
+    ...CONTAINER_CLUSTERS.flatMap((cl) =>
+      Array.from({ length: cl.count }, () => ({ center: cl as LatLng, spread: 80, rate: cl.rate, address: `${cl.name}`, underground: true })),
+    ),
+    ...neighbourhoods.flatMap((nb) =>
+      Array.from({ length: 2 }, () => ({ center: nb as LatLng, spread: 380, rate: [0.7, 2.1] as [number, number], address: `${nb.name} Mah.`, underground: false })),
+    ),
+  ];
+  const finals: SensorReadingInput[] = [];
+  const readingRows: Prisma.ContainerReadingCreateManyInput[] = [];
+  const containerRows: Prisma.WasteContainerCreateManyInput[] = [];
+  const offlineIndex = 7;
+  placements.forEach((pl, i) => {
+    const id = randomUUID();
+    const sensorId = `SNS-${1001 + i}`;
+    const point = jitter(pl.center, pl.spread);
+    const rate = randBetween(pl.rate[0], pl.rate[1]);
+    const threshold = 85;
+    containerRows.push({
+      id,
+      code: `K-${String(i + 1).padStart(3, "0")}`,
+      sensorId,
+      address: `${pl.address} · ${i % 2 ? "cadde kenarı" : "sokak girişi"}`,
+      latitude: point.latitude,
+      longitude: point.longitude,
+      neighbourhoodId: nearestOf(neighbourhoods, point).id,
+      type: pl.underground ? "UNDERGROUND" : i % 5 === 0 ? "RECYCLING" : "DOMESTIC",
+      capacityLiters: pl.underground ? 3000 : i % 3 ? 770 : 1100,
+      fullThreshold: threshold,
+      nearFullThreshold: 70,
+    });
+    // 48 saat, 30 dakikada bir okuma: gündüz daha hızlı dolar; eşik aşılınca ekip boşaltır
+    let fill = randBetween(0, 60);
+    const steps = 96;
+    const lastStep = i === offlineIndex ? steps - 18 : steps; // bir sensör 9 saattir veri göndermiyor
+    let battery = randInt(18, 100);
+    for (let k = 0; k <= lastStep; k++) {
+      const at = new Date(now.getTime() - (steps - k) * 30 * 60_000 - 60_000);
+      const localHour = (at.getUTCHours() + 3) % 24;
+      const dayFactor = localHour >= 8 && localHour <= 21 ? 1.35 : 0.35;
+      if (k > 0) fill += rate * 0.5 * dayFactor + gaussian() * 0.6;
+      if (fill >= threshold + randBetween(4, 14) && k < lastStep - 2) fill = randBetween(2, 8);
+      fill = Math.min(100, Math.max(0, fill));
+      if (k % 12 === 0) battery = Math.max(5, battery - 1);
+      const row = { fillPercent: Math.round(fill), temperatureC: round1(randBetween(-9, 2)), batteryPercent: battery, recordedAt: at };
+      if (k === lastStep && i !== offlineIndex) finals.push({ sensorId, ...row });
+      else readingRows.push({ containerId: id, source: "SENSOR", ...row });
+    }
+    if (i === offlineIndex) {
+      const row = containerRows[containerRows.length - 1];
+      if (row) {
+        row.fillPercent = Math.round(fill);
+        row.lastReadingAt = new Date(now.getTime() - 9 * HOUR);
+        row.batteryPercent = 3;
+      }
+    }
+  });
+  await prisma.wasteContainer.createMany({ data: containerRows });
+  await chunked(readingRows, (data) => prisma.containerReading.createMany({ data }));
+  const ingest = await ingestReadings(ctx, finals);
+  console.log(`   ${containerRows.length} konteyner · ${ingest.tasksOpened.length} otomatik toplama görevi açıldı`);
+
+  // Dronelar, görevler ve havadan tespitler ----------------------------------------
+  console.log("🚁 Dronelar ve havadan tespitler...");
+  const droneIds = new Map<string, string>();
+  for (const [i, d] of DRONES.entries()) {
+    const route = DRONE_ROUTES.palandoken?.waypoints ?? [];
+    const flying = i === 0;
+    const pos = flying ? (route[2] ?? DRONE_BASE) : DRONE_BASE;
+    const row = await prisma.drone.create({
+      data: {
+        code: d.code,
+        name: d.name,
+        model: d.model,
+        departmentId: departmentIds.get(d.department) ?? null,
+        status: flying ? "IN_FLIGHT" : i === 1 ? "CHARGING" : "IDLE",
+        batteryPercent: [64, 38, 100][i] ?? 100,
+        latitude: pos.latitude,
+        longitude: pos.longitude,
+        altitudeM: flying ? 85 : 0,
+        headingDeg: flying ? 165 : 0,
+        baseLatitude: DRONE_BASE.latitude,
+        baseLongitude: DRONE_BASE.longitude,
+        lastTelemetryAt: flying ? new Date(now.getTime() - 20_000) : new Date(now.getTime() - 2 * HOUR),
+      },
+    });
+    droneIds.set(d.code, row.id);
+  }
+  const mission = async (droneCode: string, routeKey: string, status: "IN_PROGRESS" | "COMPLETED", startedAgoMin: number) => {
+    const route = must(DRONE_ROUTES[routeKey]);
+    return prisma.droneMission.create({
+      data: {
+        droneId: must(droneIds.get(droneCode)),
+        name: route.name,
+        purpose: route.purpose,
+        waypoints: route.waypoints.map((w) => ({ ...w, altitudeM: 85 })),
+        status,
+        createdById: operatorId,
+        startedAt: new Date(now.getTime() - startedAgoMin * 60_000),
+        endedAt: status === "COMPLETED" ? new Date(now.getTime() - (startedAgoMin - 25) * 60_000) : null,
+      },
+    });
+  };
+  const winterMission = await mission("DRN-01", "palandoken", "IN_PROGRESS", 12);
+  const wasteMission = await mission("DRN-02", "carsi", "COMPLETED", 300);
+  const dadaskentMission = await mission("DRN-02", "dadaskent", "COMPLETED", 1500);
+
+  const detectionPlan: Array<{ drone: string; missionId: string | null; type: AerialType; confidence: number; point: LatLng; ago: number; status?: "DISMISSED" | "CONFIRM" }> = [
+    { drone: "DRN-01", missionId: winterMission.id, type: "SNOW_ACCUMULATION", confidence: 0.88, point: { latitude: 39.8708, longitude: 41.2781 }, ago: 4 },
+    { drone: "DRN-01", missionId: winterMission.id, type: "ROAD_BLOCKED_SNOW", confidence: 0.81, point: { latitude: 39.8657, longitude: 41.2812 }, ago: 2 },
+    { drone: "DRN-01", missionId: winterMission.id, type: "ICE", confidence: 0.74, point: { latitude: 39.8851, longitude: 41.2727 }, ago: 8 },
+    { drone: "DRN-01", missionId: winterMission.id, type: "ROOF_ICE", confidence: 0.69, point: { latitude: 39.8938, longitude: 41.2702 }, ago: 10 },
+    { drone: "DRN-02", missionId: wasteMission.id, type: "CONTAINER_OVERFLOW", confidence: 0.86, point: { latitude: 39.9049, longitude: 41.2793 }, ago: 290 },
+    { drone: "DRN-02", missionId: wasteMission.id, type: "LITTERING", confidence: 0.78, point: { latitude: 39.9013, longitude: 41.2828 }, ago: 285 },
+    { drone: "DRN-02", missionId: dadaskentMission.id, type: "ILLEGAL_DUMPING", confidence: 0.83, point: { latitude: 39.9268, longitude: 41.2052 }, ago: 1480 },
+    { drone: "DRN-02", missionId: dadaskentMission.id, type: "LITTERING", confidence: 0.95, point: { latitude: 39.9231, longitude: 41.2151 }, ago: 1485, status: "CONFIRM" },
+    { drone: "DRN-03", missionId: null, type: "TRAFFIC_CONGESTION", confidence: 0.79, point: { latitude: 39.9188, longitude: 41.2699 }, ago: 35 },
+    { drone: "DRN-03", missionId: null, type: "FALLEN_TREE", confidence: 0.52, point: { latitude: 39.9125, longitude: 41.2585 }, ago: 140, status: "DISMISSED" },
+  ];
+  const system = await systemActor(ctx);
+  for (const [i, d] of detectionPlan.entries()) {
+    const jpeg = await aerialImage(d.type, `${d.type} ${d.confidence.toFixed(2)}`, 7000 + i);
+    const image = await processImage({ filename: `${d.drone}.jpg`, buffer: jpeg });
+    const imageKey = newImageKey(now, image.extension);
+    await ctx.storage.put(imageKey, image.buffer, image.mimeType);
+    const det = await prisma.droneDetection.create({
+      data: {
+        droneId: must(droneIds.get(d.drone)),
+        missionId: d.missionId,
+        type: d.type,
+        confidence: d.confidence,
+        latitude: d.point.latitude,
+        longitude: d.point.longitude,
+        altitudeM: 85,
+        imageKey,
+        detectedAt: new Date(now.getTime() - d.ago * 60_000),
+        status: d.status === "DISMISSED" ? "DISMISSED" : "PENDING_REVIEW",
+        note: d.status === "DISMISSED" ? "Reddedildi: gölge yanlış algılandı" : null,
+        reviewedById: d.status === "DISMISSED" ? operatorId : null,
+      },
+    });
+    if (d.status === "CONFIRM") await confirmDetection(ctx, system, det.id, { auto: true });
+  }
 
   const counts = await Promise.all([
     prisma.issue.count(),

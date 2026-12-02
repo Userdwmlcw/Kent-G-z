@@ -1,4 +1,4 @@
-import { Footprints, RotateCcw, ShieldCheck, Video } from "lucide-react";
+import { Cpu, Footprints, Plane, RotateCcw, ShieldCheck, Video } from "lucide-react";
 import { Badge, Dot } from "@/components/ui/badge";
 import { CHANNEL, LIFECYCLE, MOBILITY, URGENCY } from "@/lib/issue-style";
 import type { IssueLifecycle, IssueUrgency, MobilityImpact, ReportChannel } from "@/lib/types";
@@ -37,7 +37,15 @@ export function OriginBadge({ channel }: { channel: ReportChannel }) {
   if (!CHANNEL[channel].staff) return null;
   return (
     <Badge color="var(--accent)">
-      {channel === "CAMERA" ? <Video className="size-3" /> : <ShieldCheck className="size-3" />}
+      {channel === "CAMERA" ? (
+        <Video className="size-3" />
+      ) : channel === "DRONE" ? (
+        <Plane className="size-3" />
+      ) : channel === "IOT_SENSOR" ? (
+        <Cpu className="size-3" />
+      ) : (
+        <ShieldCheck className="size-3" />
+      )}
       {CHANNEL[channel].label}
     </Badge>
   );

@@ -10,6 +10,14 @@ import type {
   CameraSummary,
   StaffReportResult,
   CityHealthReport,
+  ContainerDetail,
+  ContainerSummary,
+  DetectionStatus,
+  DroneDetectionItem,
+  DroneItem,
+  DroneMissionItem,
+  MissionPurpose,
+  WasteOverview,
   DuplicateSuspect,
   MergeResult,
   MobilityImpact,
@@ -44,6 +52,12 @@ export const queryKeys = {
   cameras: ["cameras"] as const,
   duplicates: (id: string) => ["duplicates", id] as const,
   cityHealth: (days: number) => ["city-health", days] as const,
+  wasteOverview: ["waste-overview"] as const,
+  containers: ["containers"] as const,
+  container: (id: string) => ["container", id] as const,
+  drones: ["drones"] as const,
+  detections: (status: string) => ["detections", status] as const,
+  missions: ["missions"] as const,
   triage: (key: string) => ["triage", key] as const,
   camera: (id: string) => ["camera", id] as const,
   rank: (categoryId: string, lat: number, lng: number) => ["rank", categoryId, lat.toFixed(5), lng.toFixed(5)] as const,
@@ -317,5 +331,103 @@ export function useCityHealth(days: number) {
     queryFn: () => api<CityHealthReport>(`/analytics/city-health?days=${days}`),
     staleTime: 5 * 60_000,
     placeholderData: (prev) => prev,
+  });
+}
+
+// ── Akıllı atık yönetimi ──────────────────────────────────────────
+
+export function useWasteOverview() {
+  return useQuery({ queryKey: queryKeys.wasteOverview, queryFn: () => api<WasteOverview>("/waste/overview"), refetchInterval: 30_000 });
+}
+
+export function useContainers() {
+  return useQuery({
+    queryKey: queryKeys.containers,
+    queryFn: () => api<{ items: ContainerSummary[] }>("/waste/containers").then((r) => r.items),
+    refetchInterval: 15_000,
+  });
+}
+
+export function useContainer(id: string | null) {
+  return useQuery({
+    queryKey: queryKeys.container(id ?? ""),
+    queryFn: () => api<ContainerDetail>(`/waste/containers/${id}`),
+    enabled: id !== null,
+    refetchInterval: 15_000,
+  });
+}
+
+export function useDispatchContainer() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; teamId?: string }) =>
+      api<StaffReportResult>(`/waste/containers/${input.id}/dispatch`, { body: input.teamId ? { teamId: input.teamId } : {} }),
+    onSuccess: (_r, input) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.containers });
+      void qc.invalidateQueries({ queryKey: queryKeys.container(input.id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.wasteOverview });
+    },
+  });
+}
+
+// ── Drone gözetimi ────────────────────────────────────────────────
+
+export function useDrones() {
+  return useQuery({
+    queryKey: queryKeys.drones,
+    queryFn: () => api<{ items: DroneItem[] }>("/drones").then((r) => r.items),
+    refetchInterval: 4_000,
+  });
+}
+
+export function useDetections(status: DetectionStatus | "ALL") {
+  return useQuery({
+    queryKey: queryKeys.detections(status),
+    queryFn: () => api<{ items: DroneDetectionItem[] }>(`/drones/detections?status=${status}&limit=80`).then((r) => r.items),
+    refetchInterval: 8_000,
+  });
+}
+
+export function useMissions() {
+  return useQuery({
+    queryKey: queryKeys.missions,
+    queryFn: () => api<{ items: DroneMissionItem[] }>("/drones/missions").then((r) => r.items),
+    refetchInterval: 15_000,
+  });
+}
+
+function invalidateDrones(qc: ReturnType<typeof useQueryClient>) {
+  void qc.invalidateQueries({ queryKey: ["detections"] });
+  void qc.invalidateQueries({ queryKey: queryKeys.drones });
+  void qc.invalidateQueries({ queryKey: queryKeys.issues });
+}
+
+export function useConfirmDetection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; assignTeamId?: string }) =>
+      api<StaffReportResult>(`/drones/detections/${input.id}/confirm`, { body: input.assignTeamId ? { assignTeamId: input.assignTeamId } : {} }),
+    onSuccess: () => invalidateDrones(qc),
+  });
+}
+
+export function useDismissDetection() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; reason?: string }) =>
+      api<{ id: string }>(`/drones/detections/${input.id}/dismiss`, { body: input.reason ? { reason: input.reason } : {} }),
+    onSuccess: () => invalidateDrones(qc),
+  });
+}
+
+export function usePlanMission() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { droneId: string; name: string; purpose: MissionPurpose; waypoints: Array<{ latitude: number; longitude: number }> }) =>
+      api<DroneMissionItem>("/drones/missions", { body: input }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: queryKeys.missions });
+      void qc.invalidateQueries({ queryKey: queryKeys.drones });
+    },
   });
 }

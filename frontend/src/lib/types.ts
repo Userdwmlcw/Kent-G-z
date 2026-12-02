@@ -18,7 +18,7 @@ export type IssueLifecycle = "FIRST_TIME" | "RECURRING" | "RESOLVED";
 export type IssueUrgency = "CRITICAL" | "HIGH" | "NORMAL" | "RESOLVED";
 export type TeamDutyStatus = "OFF_DUTY" | "AVAILABLE" | "ON_TASK";
 export type MobilityImpact = "SLOWED" | "PEDESTRIAN_DIFFICULT" | "VEHICLE_DIFFICULT" | "BLOCKED";
-export type ReportChannel = "WEB" | "PWA" | "OPERATOR_PHONE" | "CAMERA" | "STAFF_OBSERVATION";
+export type ReportChannel = "WEB" | "PWA" | "OPERATOR_PHONE" | "CAMERA" | "STAFF_OBSERVATION" | "IOT_SENSOR" | "DRONE";
 export type ResolutionAction =
   | "SNOW_PLOWING"
   | "SALTING"
@@ -484,4 +484,133 @@ export interface CityHealthReport {
     trigger: string | null;
     trackingCodes: string[];
   }>;
+}
+
+// ── Akıllı atık yönetimi ──────────────────────────────────────────
+
+export type ContainerState = "OK" | "NEAR_FULL" | "FULL" | "OFFLINE";
+
+export interface ContainerSummary {
+  id: string;
+  code: string;
+  sensorId: string | null;
+  address: string | null;
+  latitude: number;
+  longitude: number;
+  type: "DOMESTIC" | "RECYCLING" | "GLASS" | "UNDERGROUND";
+  capacityLiters: number;
+  fullThreshold: number;
+  nearFullThreshold: number;
+  fillPercent: number;
+  temperatureC: number | null;
+  batteryPercent: number | null;
+  fillRatePerHour: number | null;
+  predictedFullAt: string | null;
+  lastReadingAt: string | null;
+  lastEmptiedAt: string | null;
+  neighbourhood: string | null;
+  state: ContainerState;
+  activeIssue: { id: string; trackingCode: string; status: IssueStatus; assignedTeam: { id: string; name: string } | null } | null;
+}
+
+export interface ContainerDetail extends ContainerSummary {
+  readings: Array<{ fillPercent: number; at: string; source: "SENSOR" | "MANUAL" | "DRONE" }>;
+  nearbyLittering: Array<{ id: string; trackingCode: string; title: string; status: IssueStatus; firstReportedAt: string; distanceM: number }>;
+}
+
+export interface WasteOverview {
+  generatedAt: string;
+  kpis: {
+    total: number;
+    full: number;
+    nearFull: number;
+    offline: number;
+    lowBattery: number;
+    fillingSoon: number;
+    openTasks: number;
+    emptiedLast24h: number;
+    medianResponseMinutes: number | null;
+    litterReports60d: number;
+    openLitterReports: number;
+  };
+  hotspots: Array<{
+    kind: "CONTAINER" | "NO_CONTAINER";
+    label: string;
+    latitude: number;
+    longitude: number;
+    neighbourhood: string | null;
+    litterReports: number;
+    fullEvents: number;
+    containerCode: string | null;
+    recommendation: string;
+  }>;
+}
+
+// ── Drone gözetimi ────────────────────────────────────────────────
+
+export type DroneStatus = "IDLE" | "IN_FLIGHT" | "CHARGING" | "MAINTENANCE" | "OFFLINE";
+export type DetectionType =
+  | "SNOW_ACCUMULATION"
+  | "ROAD_BLOCKED_SNOW"
+  | "ICE"
+  | "ROOF_ICE"
+  | "LITTERING"
+  | "ILLEGAL_DUMPING"
+  | "CONTAINER_OVERFLOW"
+  | "FLOOD"
+  | "ROAD_DAMAGE"
+  | "FALLEN_TREE"
+  | "TRAFFIC_CONGESTION";
+export type DetectionStatus = "PENDING_REVIEW" | "CONFIRMED" | "DISMISSED";
+export type MissionPurpose = "WINTER_SURVEY" | "WASTE_SURVEY" | "TRAFFIC" | "FLOOD" | "GENERAL";
+
+export interface DroneMissionItem {
+  id: string;
+  droneId: string;
+  name: string;
+  purpose: MissionPurpose;
+  waypoints: Array<{ latitude: number; longitude: number; altitudeM?: number }>;
+  status: "PLANNED" | "IN_PROGRESS" | "COMPLETED" | "ABORTED";
+  startedAt: string | null;
+  endedAt: string | null;
+  createdAt: string;
+  drone?: { code: string; name: string };
+  _count?: { detections: number };
+}
+
+export interface DroneItem {
+  id: string;
+  code: string;
+  name: string;
+  model: string | null;
+  department: string | null;
+  status: DroneStatus;
+  batteryPercent: number | null;
+  position: { latitude: number; longitude: number; altitudeM: number | null } | null;
+  headingDeg: number | null;
+  base: { latitude: number; longitude: number };
+  lastTelemetryAt: string | null;
+  activeMission: DroneMissionItem | null;
+  plannedMissions: number;
+  pendingDetections: number;
+}
+
+export interface DroneDetectionItem {
+  id: string;
+  type: DetectionType;
+  typeLabel: string;
+  categoryCode: string;
+  confidence: number;
+  latitude: number;
+  longitude: number;
+  altitudeM: number | null;
+  note: string | null;
+  imageUrl: string | null;
+  status: DetectionStatus;
+  autoConfirmed: boolean;
+  detectedAt: string;
+  drone: { code: string; name: string };
+  mission: string | null;
+  issue: { id: string; trackingCode: string; status: IssueStatus; assignedTeam: { name: string } | null } | null;
+  reviewedBy: string | null;
 }

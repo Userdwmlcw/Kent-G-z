@@ -111,6 +111,19 @@ Backend, ekibe giden atama bildiriminin metnine ve verisine de aynı koordinatla
 - Yayın türleri: HLS (`hls.js`), MJPEG, periyodik anlık görüntü ve **SIMULATED**. Demo kameralar simülasyondur; tarayıcı, kameranın senaryosuna göre (kar, buzlanma, çatı buzu, trafik) canlı bir sahne çizer ve ekranda "SİMÜLASYON" yazar. Gerçek kurulumda `cameras.stream_type` ve `stream_url` belediyenin kamera sunucusuna yönlendirilir. Tarayıcıdan kare alabilmek için sunucu CORS'a izin vermelidir; izin vermiyorsa rapor karesiz gönderilir.
 - Komuta haritasındaki **Kent kameraları** katmanında kameralar son gözlem rengiyle görünür. Tıklanan kamera Kamera İzleme ekranında açılır.
 
+## Akıllı atık yönetimi (`/atik`)
+
+- Üstte KPI'lar: dolu, dolmak üzere (3 saat içinde dolacaklar), açık toplama görevi, medyan müdahale süresi, sensör sorunları, açık yol kenarı kirlilik bildirimi.
+- Haritada her konteyner doluluk çubuğuyla çizilir: **kırmızı** dolu, **turuncu** dolmak üzere, **yeşil** normal, **gri** sensör çevrimdışı; mavi nokta aktif toplama görevi demektir. Kesikli halkalar çöp kirliliği noktalarıdır (turuncu: konteyner çevresi, mor: konteyner olmayan yer).
+- Liste "Dikkat / Sensör / Tümü" filtreleriyle doluluğa göre sıralanır. **Kirlilik noktaları** sekmesi her nokta için öneri gösterir.
+- Konteyner paneli: doluluk göstergesi, dolma hızı, tahmini dolma, pil, sıcaklık, 72 saatlik doluluk grafiği (dolu eşiği çizgili), aktif görev ve ekibi, 60 m içindeki kirlilik bildirimleri, **Şimdi ekip gönder**.
+
+## Drone gözetimi (`/drone`)
+
+- Harita: dronların anlık konumu ve yönü, aktif uçuş rotası, tespitler (kare içindeki sayı model güveni).
+- Sağda **tespit kuyruğu** (İnceleme / Onaylanan / Elenen). Tespit açılınca hava görüntüsü, tür, güven, irtifa ve **sistemin önerdiği ekip seçili** ekip listesi gelir. **Onayla ve gönder** kaydı açıp ekibe iletir, **Yanlış alarm** kuyruktan düşürür.
+- Filo listesi (durum, pil, son telemetri) ve hazır rotalardan **uçuş görevi planlama**.
+
 ## Saha öncelikli yönlendirme
 
 1. Saha ekranı açık ve "Sahadayım" durumundaki personelin konumu dakikada bir (ya da 25 m'den fazla hareket edince) backend'e gönderilir.
@@ -133,4 +146,5 @@ Backend, ekibe giden atama bildiriminin metnine ve verisine de aynı koordinatla
 
 - Oturum anahtarı `sessionStorage`'da tutulur ve kısa ömürlüdür (backend `JWT_ACCESS_TTL`). Süresi dolunca giriş sayfasına yönlendirilir. httpOnly çerezle yenileme anahtarı güvenlik aşamasında eklenecek.
 - Canlı akış periyodik sorgulamayla çalışır; WebSocket kanalı backend'deki alan olaylarına bağlanacak.
-- Seed'deki ekip konumları 45 dakika sonra bayatlar. Sunum öncesi backend'de `npm run demo:field` çalıştırın.
+- Seed'deki ekip konumları 45 dakika, drone telemetrisi 10 dakika sonra bayatlar. Sunum öncesi backend'de `npm run demo:field` çalıştırın.
+- Sensör ve drone donanımı yoktur; veriler `npm run sim:sensors` ve `npm run sim:drone` ile üretilir. Drone görüntüleri sentetiktir ve üzerinde "SİMÜLASYON" yazar.

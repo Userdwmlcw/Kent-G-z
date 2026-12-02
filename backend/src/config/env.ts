@@ -41,6 +41,19 @@ const envSchema = z.object({
   DISPATCH_ROAD_FACTOR: numberFromEnv(1.35),
   /** Kent içi ortalama ekip aracı hızı (km/sa) */
   DISPATCH_AVG_SPEED_KMH: numberFromEnv(25),
+
+  /** Otomatik kayıtları açan sistem kullanıcısı (sensör / drone) */
+  SYSTEM_USER_EMAIL: z.string().default("otomasyon@kentgoz.local"),
+  /** Konteyner sensör ağ geçidi anahtarı (X-Device-Key başlığı) — üretimde mutlaka değiştirin */
+  IOT_SENSOR_KEY: z.string().min(24).default("dev-iot-sensor-key-change-me-0001"),
+  /** Drone yer istasyonu / görüntü analizi hattı anahtarı */
+  DRONE_STATION_KEY: z.string().min(24).default("dev-drone-station-key-change-me-01"),
+  /** Konteyner dolunca toplama görevini en uygun ekibe otomatik ata */
+  AUTO_DISPATCH_FULL_CONTAINERS: z.stringbool().default(true),
+  /** Doluluk ≥ "yakında dolu" eşiği ve tahmini dolma bu kadar saat içindeyse taşmadan önce görev açılır */
+  PREDICTIVE_DISPATCH_HOURS: numberFromEnv(3),
+  /** Bu güvenin üzerindeki drone tespitleri operatör onayı beklemeden kayda dönüşür */
+  DRONE_AUTO_CONFIRM_CONFIDENCE: numberFromEnv(0.92),
 });
 
 export type AppConfig = z.infer<typeof envSchema>;

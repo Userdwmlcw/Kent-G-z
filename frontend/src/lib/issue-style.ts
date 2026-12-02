@@ -55,7 +55,7 @@ export interface CitizenCategoryTile {
 
 export const CITIZEN_TILES: CitizenCategoryTile[] = [
   { key: "road", label: "Karayolu / Asfalt", hint: "Çukur, kaldırım, trafik ışığı, levha", groups: ["ROAD"], icon: "road" },
-  { key: "waste", label: "Atık / Temizlik", hint: "Taşan konteyner, moloz dökümü", groups: ["WASTE"], icon: "trash" },
+  { key: "waste", label: "Atık / Temizlik", hint: "Taşan konteyner, yol kenarına atılan çöp, moloz", groups: ["WASTE"], icon: "trash" },
   { key: "infra", label: "Su / Altyapı", hint: "Su patlağı, kanalizasyon, rögar", groups: ["INFRASTRUCTURE"], icon: "droplets" },
   { key: "park", label: "Park / Aydınlatma", hint: "Sokak lambası, oyun alanı, kablo", groups: ["LIGHTING", "PARKS"], icon: "lamp" },
   { key: "weather", label: "Kar / Buz / Çatı buzu", hint: "Kar birikimi, buzlanma, çatıdaki buz kütlesi, su baskını", groups: ["WEATHER"], icon: "snow" },
@@ -105,6 +105,23 @@ export const CHANNEL: Record<ReportChannel, { label: string; staff: boolean }> =
   OPERATOR_PHONE: { label: "Telefon", staff: true },
   CAMERA: { label: "Kamera izleme", staff: true },
   STAFF_OBSERVATION: { label: "Merkez gözlemi", staff: true },
+  IOT_SENSOR: { label: "Sensör (otomatik)", staff: true },
+  DRONE: { label: "Drone tespiti", staff: true },
+};
+
+export const CONTAINER_STATE: Record<"OK" | "NEAR_FULL" | "FULL" | "OFFLINE", { label: string; cssVar: string; color: string }> = {
+  FULL: { label: "Dolu", cssVar: "var(--critical)", color: "#dc2626" },
+  NEAR_FULL: { label: "Dolmak üzere", cssVar: "var(--high)", color: "#ea580c" },
+  OK: { label: "Normal", cssVar: "var(--resolved)", color: "#16a34a" },
+  OFFLINE: { label: "Sensör çevrimdışı", cssVar: "var(--muted)", color: "#64748b" },
+};
+
+export const DRONE_STATUS: Record<"IDLE" | "IN_FLIGHT" | "CHARGING" | "MAINTENANCE" | "OFFLINE", { label: string; cssVar: string }> = {
+  IN_FLIGHT: { label: "Uçuşta", cssVar: "var(--resolved)" },
+  IDLE: { label: "Hazır", cssVar: "var(--normal)" },
+  CHARGING: { label: "Şarjda", cssVar: "var(--warning)" },
+  MAINTENANCE: { label: "Bakımda", cssVar: "var(--muted)" },
+  OFFLINE: { label: "Bağlantı yok", cssVar: "var(--critical)" },
 };
 
 export const CAMERA_CONDITION: Record<CameraCondition, { label: string; color: string }> = {

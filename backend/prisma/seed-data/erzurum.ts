@@ -108,11 +108,14 @@ export const CATEGORIES: CategorySeed[] = [
   // Atık
   { code: "WASTE.CONTAINER_OVERFLOW", group: "WASTE", nameTr: "Taşan çöp konteyneri", nameEn: "Overflowing waste container", department: "TEMIZLIK", baseWeight: 5, dedupRadiusM: 50, isWeatherSensitive: false, icon: "trash", color: "#15803D" },
   { code: "WASTE.ILLEGAL_DUMPING", group: "WASTE", nameTr: "Kaçak moloz / atık dökümü", nameEn: "Illegal dumping", department: "TEMIZLIK", baseWeight: 5, dedupRadiusM: 75, isWeatherSensitive: false, icon: "truck", color: "#4D7C0F" },
+  { code: "WASTE.CONTAINER_FULL", group: "WASTE", nameTr: "Dolu konteyner (sensör)", nameEn: "Full container (sensor)", department: "TEMIZLIK", baseWeight: 5, dedupRadiusM: 15, isWeatherSensitive: false, icon: "gauge", color: "#16A34A" },
+  { code: "WASTE.LITTERING", group: "WASTE", nameTr: "Konteyner dışına / yol kenarına atılmış çöp", nameEn: "Littering outside containers", department: "TEMIZLIK", baseWeight: 4, dedupRadiusM: 50, isWeatherSensitive: false, icon: "trash-2", color: "#84CC16" },
   { code: "WASTE.DAMAGED_CONTAINER", group: "WASTE", nameTr: "Hasarlı konteyner", nameEn: "Damaged container", department: "TEMIZLIK", baseWeight: 3, dedupRadiusM: 30, isWeatherSensitive: false, icon: "package-x", color: "#65A30D" },
   // Karayolu
   { code: "ROAD.POTHOLE", group: "ROAD", nameTr: "Yol çukuru / asfalt bozulması", nameEn: "Pothole", department: "FEN", baseWeight: 7, dedupRadiusM: 50, isWeatherSensitive: true, icon: "construction", color: "#C2410C" },
   { code: "ROAD.SIDEWALK", group: "ROAD", nameTr: "Kırık kaldırım / parke", nameEn: "Broken sidewalk", department: "FEN", baseWeight: 4, dedupRadiusM: 50, isWeatherSensitive: false, icon: "footprints", color: "#EA580C" },
   { code: "ROAD.TRAFFIC_LIGHT", group: "ROAD", nameTr: "Arızalı trafik ışığı", nameEn: "Faulty traffic light", department: "ULASIM", baseWeight: 9, dedupRadiusM: 30, isWeatherSensitive: false, icon: "traffic-cone", color: "#DC2626" },
+  { code: "ROAD.TRAFFIC_DISRUPTION", group: "ROAD", nameTr: "Trafik sıkışıklığı / akış bozulması", nameEn: "Traffic disruption", department: "ULASIM", baseWeight: 6, dedupRadiusM: 150, isWeatherSensitive: true, icon: "car", color: "#B45309" },
   { code: "ROAD.SIGNAGE", group: "ROAD", nameTr: "Hasarlı / eksik trafik levhası", nameEn: "Damaged road sign", department: "ULASIM", baseWeight: 5, dedupRadiusM: 30, isWeatherSensitive: false, icon: "signpost", color: "#F97316" },
   // Aydınlatma
   { code: "LIGHT.STREETLIGHT", group: "LIGHTING", nameTr: "Yanmayan sokak lambası", nameEn: "Streetlight out", department: "AYDINLATMA", baseWeight: 5, dedupRadiusM: 50, isWeatherSensitive: false, icon: "lamp", color: "#CA8A04" },
@@ -287,6 +290,30 @@ export const SCENARIOS: ScenarioSeed[] = [
     openWithinDays: 1,
   },
   {
+    key: "carsi-littering",
+    label: "Çarşı — konteyner taşınca çöp poşetleri yol kenarına bırakılıyor",
+    category: "WASTE.LITTERING",
+    center: { latitude: 39.9046, longitude: 41.279 },
+    spreadM: 40,
+    daysAgo: [42, 31, 22, 15, 9, 4, 1],
+    delayFactor: 1.0,
+    chain: false,
+    reportsPerIssue: [1, 3],
+    openWithinDays: 1,
+  },
+  {
+    key: "dadaskent-roadside-litter",
+    label: "Dadaşkent çıkışı — konteyner olmayan yol kenarında biriken çöp",
+    category: "WASTE.LITTERING",
+    center: { latitude: 39.923, longitude: 41.215 },
+    spreadM: 70,
+    daysAgo: [36, 21, 12, 6, 2],
+    delayFactor: 1.8,
+    chain: false,
+    reportsPerIssue: [1, 2],
+    openWithinDays: 2,
+  },
+  {
     key: "kampus-sidewalk",
     label: "Atatürk Üniversitesi kampüsü — kırık kaldırımlar",
     category: "ROAD.SIDEWALK",
@@ -401,6 +428,12 @@ export const DESCRIPTIONS: Record<string, string[]> = {
   "INFRA.STORM_DRAIN": ["Yağmur suyu ızgarası tıkalı, yağmurda su birikiyor.", "Mazgal yapraklarla dolmuş."],
   "WASTE.CONTAINER_OVERFLOW": ["Çöp konteyneri taşmış, üç gündür çöp alınmadı.", "Konteynerin etrafı çöp dolu, köpekler dağıtıyor."],
   "WASTE.ILLEGAL_DUMPING": ["Boş arsaya kaçak moloz dökülmüş.", "İnşaat atığı yolun kenarına bırakılmış, yaya yolu kapandı."],
+  "WASTE.LITTERING": [
+    "Konteyner dolu olduğu için çöp poşetleri yol kenarına bırakılmış, köpekler dağıtıyor.",
+    "Kaldırımın kenarına çöp atılmış, yaya yolu kirli.",
+    "Konteynerin etrafı çöp poşeti dolu, koku çok ağır.",
+  ],
+  "ROAD.TRAFFIC_DISRUPTION": ["Kavşakta trafik kilitlendi, ışıklar yetersiz.", "Okul çıkışında araçlar ilerlemiyor."],
   "WASTE.DAMAGED_CONTAINER": ["Konteyner yanmış, kullanılamıyor.", "Konteynerin kapağı kırık."],
   "LIGHT.STREETLIGHT": ["Sokak lambası yanmıyor, gece sokak zifiri karanlık.", "Parkın yanındaki lambalar haftalardır yanmıyor, kadınlar gece geçmekten korkuyor."],
   "LIGHT.EXPOSED_CABLE": ["Direğin dibinde açıkta elektrik kablosu var, çocuklar oynuyor, elektrik çarpabilir!", "Sigorta kutusunun kapağı açık, kablolar görünüyor."],
@@ -412,4 +445,56 @@ export const DESCRIPTIONS: Record<string, string[]> = {
   "WEATHER.ROOF_ICE": ["Binanın çatısında büyük kar kütlesi var, kaldırıma düşebilir.", "Çatıdan kar kayıyor, altından okul çocukları geçiyor."],
   "WEATHER.ICICLE": ["Saçaklarda kocaman buz sarkıtları var, yayaların üzerine düşebilir.", "Apartman saçağındaki buz sarkıtı tehlikeli."],
   "WEATHER.TREE_FALL": ["Fırtınada ağaç devrildi, yol kapandı.", "Kuru bir dal kopmuş, park halindeki aracın üzerine düştü."],
+};
+
+/**
+ * Akıllı konteyner yerleşimi: mahalle merkezleri çevresine dağıtılır, çarşı gibi yoğun
+ * noktalara ek konteynerler konur. Dolma hızı (%/saat) mahallenin yoğunluğuna göre değişir.
+ */
+export const CONTAINER_CLUSTERS: Array<{ name: string; latitude: number; longitude: number; count: number; rate: [number, number] }> = [
+  { name: "Taşmağazalar / Çarşı", latitude: 39.9046, longitude: 41.279, count: 4, rate: [2.6, 3.8] },
+  { name: "Cumhuriyet Caddesi", latitude: 39.9058, longitude: 41.2745, count: 3, rate: [1.8, 2.8] },
+];
+
+export const DRONES = [
+  { code: "DRN-01", name: "Kartal-1", model: "Kış gözetim · termal kamera", department: "AFET" },
+  { code: "DRN-02", name: "Kartal-2", model: "Atık / çevre gözetimi · 4K kamera", department: "TEMIZLIK" },
+  { code: "DRN-03", name: "Kartal-3", model: "Trafik gözetimi · 4K kamera", department: "ULASIM" },
+] as const;
+
+/** Drone üssü (Büyükşehir hizmet binası çatısı, yaklaşık) */
+export const DRONE_BASE = { latitude: 39.9331, longitude: 41.2648 };
+
+/** Hazır uçuş rotaları (görev planlarken kullanılır) */
+export const DRONE_ROUTES: Record<string, { name: string; purpose: "WINTER_SURVEY" | "WASTE_SURVEY" | "TRAFFIC" | "FLOOD" | "GENERAL"; waypoints: Array<{ latitude: number; longitude: number }> }> = {
+  palandoken: {
+    name: "Palandöken yolu kar taraması",
+    purpose: "WINTER_SURVEY",
+    waypoints: [
+      { latitude: 39.8935, longitude: 41.2705 },
+      { latitude: 39.8852, longitude: 41.2722 },
+      { latitude: 39.8775, longitude: 41.2755 },
+      { latitude: 39.8705, longitude: 41.2785 },
+      { latitude: 39.8655, longitude: 41.2815 },
+    ],
+  },
+  carsi: {
+    name: "Çarşı ve Yakutiye atık taraması",
+    purpose: "WASTE_SURVEY",
+    waypoints: [
+      { latitude: 39.9092, longitude: 41.2795 },
+      { latitude: 39.9046, longitude: 41.279 },
+      { latitude: 39.9012, longitude: 41.283 },
+      { latitude: 39.9058, longitude: 41.2745 },
+    ],
+  },
+  dadaskent: {
+    name: "Dadaşkent çevre yolu taraması",
+    purpose: "WASTE_SURVEY",
+    waypoints: [
+      { latitude: 39.9195, longitude: 41.2235 },
+      { latitude: 39.923, longitude: 41.215 },
+      { latitude: 39.927, longitude: 41.205 },
+    ],
+  },
 };
