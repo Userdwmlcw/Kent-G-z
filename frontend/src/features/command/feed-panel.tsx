@@ -1,13 +1,14 @@
 "use client";
 
-import { AlertOctagon, Clock, Search, Snowflake, Users, Video, X } from "lucide-react";
+import { AlertOctagon, Clock, Search, Snowflake, Sparkles, Users, Video, X } from "lucide-react";
+import { Badge } from "@/components/ui/badge";
 import { memo } from "react";
 import { CategoryIcon } from "@/components/category-icon";
 import { cn } from "@/components/ui/cn";
 import { ListSkeleton } from "@/components/ui/skeleton";
 import { EmptyState, ErrorState } from "@/components/ui/states";
 import { relativeTime } from "@/lib/format";
-import { GROUP_LABEL, LIFECYCLE, URGENCY } from "@/lib/issue-style";
+import { GROUP_LABEL, LIFECYCLE, URGENCY, URGENCY_LEVEL, urgencyLevelOf } from "@/lib/issue-style";
 import type { CategoryGroup, IssueLifecycle, IssueListItem, IssueUrgency } from "@/lib/types";
 import { activeFilterCount, DEFAULT_FILTERS, toggle, type FeedFilters } from "./filters";
 import { LifecycleBadge, MobilityBadge, UrgencyBadge } from "./issue-badges";
@@ -203,6 +204,11 @@ const FeedRow = memo(function FeedRow({
             <UrgencyBadge urgency={issue.urgency} />
             {issue.lifecycle !== "RESOLVED" && <LifecycleBadge lifecycle={issue.lifecycle} />}
             {issue.mobilityImpact && issue.urgency !== "RESOLVED" && <MobilityBadge impact={issue.mobilityImpact} short />}
+            {issue.urgencyScore !== null && issue.urgency !== "RESOLVED" && issue.urgencyScore >= 7 && (
+              <Badge color={URGENCY_LEVEL[urgencyLevelOf(issue.urgencyScore)].cssVar} title="Akıllı sınıflandırma aciliyeti">
+                <Sparkles className="size-3" /> {issue.urgencyScore}/10
+              </Badge>
+            )}
             {issue.originChannel === "CAMERA" && (
               <span className="inline-flex items-center text-accent" title="Kamera izleme merkezinden raporlandı">
                 <Video className="size-3.5" />
@@ -275,6 +281,7 @@ export function sortForFeed(items: IssueListItem[]): IssueListItem[] {
   return [...items].sort(
     (a, b) =>
       URGENCY[a.urgency].rank - URGENCY[b.urgency].rank ||
+      (b.urgencyScore ?? 0) - (a.urgencyScore ?? 0) ||
       new Date(b.lastReportedAt).getTime() - new Date(a.lastReportedAt).getTime(),
   );
 }

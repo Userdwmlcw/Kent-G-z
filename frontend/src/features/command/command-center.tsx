@@ -244,6 +244,7 @@ function CommandCenterInner() {
           {selectedId ? (
             <AssignPanel
               issueId={selectedId}
+              onSelect={select}
               onClose={() => {
                 setSelectedId(null);
                 setPanelOpen(false);

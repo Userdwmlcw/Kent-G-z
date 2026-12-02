@@ -1,4 +1,6 @@
-# KentGöz — Teknik Tasarım Dokümanı (v1.3)
+# KentGöz — Teknik Tasarım Dokümanı (v1.4)
+
+> **v1.4 değişikliği:** (1) **Akıllı sınıflandırma**: kural tabanlı Türkçe metin analiziyle 1–10 aciliyet, gerekçeler, kategori önerisi ve ulaşım etkisi (`reports.ai_urgency`, `reports.ai_signals`, `issues.urgency_score`; öncelik puanına ≤10 katkı); konum + metin benzerliğiyle mükerrer tespiti ve operatör onaylı birleştirme (`/triage/analyze`, `/issues/:id/duplicates`, `/issues/:id/merge`). (2) **Kent Sağlığı Raporu** (`/analytics/city-health`, frontend `/rapor`, Recharts): sağlık skoru, mahalle yoğunluğu (10 bin kişi başına), ekip müdahale süreleri ve SLA uyumu, yağış–arıza Spearman korelasyonu ve kestirimci bakım (tekrar aralığından sonraki olası arıza tarihi + risk puanı + kalıcı çözüm önerisi).
 
 > **v1.3 değişikliği:** (1) **Kış operasyonu**: yoğun kar birikimi, kapanan yol, buzlanma (tuzlama), çatıdaki kar/buz kütlesi ve saçak buzu kategorileri; bildirimde ulaşım etkisi (öncelik puanına +3…+10), kapanışta zorunlu müdahale kaydı (küreme, tuzlama, kum serpme, saçak buzu kırma…), İtfaiye birimi ve tuzlama ekibi. (2) **Kamera İzleme Merkezi**: kent kameraları (`cameras`), personel gözlemleri (`camera_observations`) ile durum değişimi takibi; merkez personeli kameradan veya doğrudan gözlemle sorun raporlayıp aynı adımda saha ekibine gönderebilir (`POST /operations/reports`, kanal `CAMERA` / `STAFF_OBSERVATION`). (3) Ekip önerilerinden maliyet/tasarruf gösterimi kaldırıldı; mesafe ve varış süresi kaldı.
 

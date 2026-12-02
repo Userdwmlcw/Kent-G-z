@@ -383,3 +383,33 @@ export const CAMERAS: CameraSeed[] = [
   { code: "KAM-11", name: "Taşmağazalar · Çarşı", latitude: 39.9046, longitude: 41.2795, headingDeg: 210, department: "AFET", profile: "roof_ice" },
   { code: "KAM-12", name: "Abdurrahman Gazi Türbesi Yolu", latitude: 39.896, longitude: 41.286, headingDeg: 90, department: "ULASIM", profile: "clear" },
 ];
+
+/** Vatandaş açıklama örnekleri — akıllı sınıflandırmanın demo verisi */
+export const DESCRIPTIONS: Record<string, string[]> = {
+  "ROAD.POTHOLE": [
+    "Yolun ortasında derin bir çukur var, dün bir aracın lastiği patladı.",
+    "Okul önündeki çukur günlerdir duruyor, öğrenciler servisten inerken tehlikeli.",
+    "Asfalt çökmüş, küçük bir çukur oluşmuş.",
+    "Kavşakta kocaman çukur var, araçlar ani fren yapıyor, kaza olabilir!",
+  ],
+  "ROAD.SIDEWALK": ["Kaldırım taşları yerinden çıkmış, yaşlı bir teyze takılıp düştü.", "Parke taşları kırık, tekerlekli sandalye geçemiyor."],
+  "ROAD.TRAFFIC_LIGHT": ["Trafik ışıkları çalışmıyor, kavşakta araçlar birbirine giriyor.", "Yaya ışığı sürekli kırmızı yanıyor."],
+  "ROAD.SIGNAGE": ["Dur levhası rüzgarda devrilmiş.", "Yön tabelası yamulmuş, okunmuyor."],
+  "INFRA.WATER_LEAK": ["Su borusu patlamış, sokağa su fışkırıyor.", "Kaldırımdan günlerdir su sızıyor, buzlanma yapıyor."],
+  "INFRA.SEWER_OVERFLOW": ["Kanalizasyon taştı, pis su sokağa yayıldı, koku çok ağır.", "Lağım yine taşmış, çocuklar oynayamıyor."],
+  "INFRA.MANHOLE": ["Rögar kapağı açık, gece biri düşebilir!", "Rögar kapağı kırılmış, araçlar üzerinden geçerken ses yapıyor."],
+  "INFRA.STORM_DRAIN": ["Yağmur suyu ızgarası tıkalı, yağmurda su birikiyor.", "Mazgal yapraklarla dolmuş."],
+  "WASTE.CONTAINER_OVERFLOW": ["Çöp konteyneri taşmış, üç gündür çöp alınmadı.", "Konteynerin etrafı çöp dolu, köpekler dağıtıyor."],
+  "WASTE.ILLEGAL_DUMPING": ["Boş arsaya kaçak moloz dökülmüş.", "İnşaat atığı yolun kenarına bırakılmış, yaya yolu kapandı."],
+  "WASTE.DAMAGED_CONTAINER": ["Konteyner yanmış, kullanılamıyor.", "Konteynerin kapağı kırık."],
+  "LIGHT.STREETLIGHT": ["Sokak lambası yanmıyor, gece sokak zifiri karanlık.", "Parkın yanındaki lambalar haftalardır yanmıyor, kadınlar gece geçmekten korkuyor."],
+  "LIGHT.EXPOSED_CABLE": ["Direğin dibinde açıkta elektrik kablosu var, çocuklar oynuyor, elektrik çarpabilir!", "Sigorta kutusunun kapağı açık, kablolar görünüyor."],
+  "PARK.PLAYGROUND": ["Parktaki salıncağın zinciri kopmuş.", "Kaydırak kırık, çocuklar için tehlikeli."],
+  "WEATHER.FLOOD": ["Alt geçidi su bastı, araçlar mahsur kaldı!", "Yağmurdan sonra sokakta göllenme oldu, bodrumlara su girdi."],
+  "WEATHER.ICE": ["Kaldırım buz tutmuş, yaşlı bir amca kayıp düştü, tuzlama yapılmamış.", "Yokuş buzlanmış, araçlar patinaj yapıyor."],
+  "WEATHER.SNOW_BLOCKED": ["Yol kardan kapandı, ambulans giremiyor!", "Sokak kar yüzünden geçit vermiyor, mahsur kaldık."],
+  "WEATHER.SNOW_ACCUMULATION": ["Kar küreme aracı gelmedi, diz boyu kar var, yayalar yürüyemiyor.", "Cadde kürenmemiş, araçlar zor geçiyor."],
+  "WEATHER.ROOF_ICE": ["Binanın çatısında büyük kar kütlesi var, kaldırıma düşebilir.", "Çatıdan kar kayıyor, altından okul çocukları geçiyor."],
+  "WEATHER.ICICLE": ["Saçaklarda kocaman buz sarkıtları var, yayaların üzerine düşebilir.", "Apartman saçağındaki buz sarkıtı tehlikeli."],
+  "WEATHER.TREE_FALL": ["Fırtınada ağaç devrildi, yol kapandı.", "Kuru bir dal kopmuş, park halindeki aracın üzerine düştü."],
+};

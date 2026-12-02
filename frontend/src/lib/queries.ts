@@ -9,6 +9,11 @@ import type {
   CameraDetail,
   CameraSummary,
   StaffReportResult,
+  CityHealthReport,
+  DuplicateSuspect,
+  MergeResult,
+  MobilityImpact,
+  TriageAnalysis,
   TeamSuggestion,
   Category,
   FieldStatus,
@@ -37,6 +42,9 @@ export const queryKeys = {
   fieldStatus: ["field-status"] as const,
   notifications: ["notifications"] as const,
   cameras: ["cameras"] as const,
+  duplicates: (id: string) => ["duplicates", id] as const,
+  cityHealth: (days: number) => ["city-health", days] as const,
+  triage: (key: string) => ["triage", key] as const,
   camera: (id: string) => ["camera", id] as const,
   rank: (categoryId: string, lat: number, lng: number) => ["rank", categoryId, lat.toFixed(5), lng.toFixed(5)] as const,
 };
@@ -256,5 +264,58 @@ export function useStaffReport() {
       void qc.invalidateQueries({ queryKey: queryKeys.cameras });
       void qc.invalidateQueries({ queryKey: queryKeys.teams });
     },
+  });
+}
+
+// ── Akıllı sınıflandırma ──────────────────────────────────────────
+
+export interface TriageRequest {
+  categoryId: string;
+  text: string;
+  latitude?: number;
+  longitude?: number;
+  mobilityImpact?: MobilityImpact;
+}
+
+/** Bildirim formunda canlı ön değerlendirme (metin değiştikçe, gecikmeli) */
+export function useTriage(input: TriageRequest | null) {
+  return useQuery({
+    queryKey: queryKeys.triage(JSON.stringify(input)),
+    queryFn: () => api<TriageAnalysis>("/triage/analyze", { body: input }),
+    enabled: input !== null,
+    staleTime: 60_000,
+    placeholderData: (prev) => prev,
+  });
+}
+
+export function useDuplicateSuspects(issueId: string | null, enabled: boolean) {
+  return useQuery({
+    queryKey: queryKeys.duplicates(issueId ?? ""),
+    queryFn: () => api<{ items: DuplicateSuspect[] }>(`/issues/${issueId}/duplicates`).then((r) => r.items),
+    enabled: issueId !== null && enabled,
+  });
+}
+
+export function useMergeIssue() {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { sourceId: string; targetId: string }) =>
+      api<MergeResult>(`/issues/${input.sourceId}/merge`, { body: { targetIssueId: input.targetId } }),
+    onSuccess: (r) => {
+      void qc.invalidateQueries({ queryKey: queryKeys.issues });
+      void qc.invalidateQueries({ queryKey: queryKeys.issue(r.target.id) });
+      void qc.invalidateQueries({ queryKey: queryKeys.issue(r.source.id) });
+    },
+  });
+}
+
+// ── Kent Sağlığı Raporu ───────────────────────────────────────────
+
+export function useCityHealth(days: number) {
+  return useQuery({
+    queryKey: queryKeys.cityHealth(days),
+    queryFn: () => api<CityHealthReport>(`/analytics/city-health?days=${days}`),
+    staleTime: 5 * 60_000,
+    placeholderData: (prev) => prev,
   });
 }

@@ -29,6 +29,8 @@ import { useAssignTeam, useIssue, useTeamSuggestions } from "@/lib/queries";
 import type { IssueDetail } from "@/lib/types";
 import { LifecycleBadge, MobilityBadge, OriginBadge, UrgencyBadge } from "./issue-badges";
 import { SuggestionCard } from "./team-suggestion-card";
+import { SmartAssessment } from "./smart-assessment";
+import { useSession } from "@/lib/auth";
 
 function PanelSkeleton() {
   return (
@@ -131,8 +133,10 @@ function AssignSection({ issue }: { issue: IssueDetail }) {
   );
 }
 
-export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: () => void }) {
+export function AssignPanel({ issueId, onClose, onSelect }: { issueId: string; onClose: () => void; onSelect: (id: string) => void }) {
   const { data: issue, isLoading, error, refetch } = useIssue(issueId);
+  const { session } = useSession();
+  const canMerge = session?.user.role !== "ANALYST";
 
   return (
     <div className="flex h-full flex-col">
@@ -191,6 +195,8 @@ export function AssignPanel({ issueId, onClose }: { issueId: string; onClose: ()
             <p className="text-xs text-muted">
               İlk bildirim {formatDateTime(issue.firstReportedAt)} · son {relativeTime(issue.lastReportedAt)}
             </p>
+
+            <SmartAssessment issue={issue} canMerge={canMerge} onMerged={onSelect} />
 
             {issue.attachments.length > 0 && (
               <section>

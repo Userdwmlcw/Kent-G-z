@@ -194,6 +194,34 @@ Her komut satırı `FOR UPDATE` ile kilitler ve `version` alanıyla iyimser kili
 - `issues.origin_channel` kaydı ilk açan kanalı (vatandaş / kamera / merkez) saklar; `reports.camera_id` kanıtın hangi kameradan geldiğini gösterir.
 - `cameras` + `camera_observations`: yayın türü (HLS / MJPEG / SNAPSHOT / SIMULATED), son durum ve gözlem geçmişi. Seed'de Erzurum'un 12 noktasında simülasyon kameraları var.
 
+### Akıllı sınıflandırma — `src/modules/triage/`
+
+Kural tabanlı, açıklanabilir Türkçe metin analizi; dış servis veya anahtar gerektirmez, her puanın gerekçesi döner.
+
+- **Normalizasyon** (`text-normalize.ts`): Türkçe karakter/büyük-küçük harf farkları giderilir; sözlük terimleri kelime başına önek olarak eşleşir ("cukur" → "çukurlar"), `$` ile biten terim tam kelime ister ("kar$" ≠ "karanlık"); arkasından "yok/değil" gelen ifade sayılmaz.
+- **Aciliyet 1–10** (`classifier.ts`): `taban (kategori ağırlığı × 0,5) + sinyaller + ulaşım etkisi + vurgu`. Sinyal türleri ve üst sınırları: can güvenliği ≤4, tehlike ≤3, kırılgan grup (çocuk, okul, hastane, yaşlı, engelli) ≤2, ulaşım ≤2, büyüklük ≤1, süre/tekrar ≤1, "acil" ≤1, hafifletici ≥−2. Seviyeler: 1–3 Düşük, 4–6 Orta, 7–8 Yüksek, 9–10 Kritik.
+- **Kategori önerisi**: metin başka bir kategoriye açıkça daha çok uyuyorsa önerilir ("rögar kapağı açık" → Açık rögar kapağı). Kış kategorilerinde ulaşım etkisi metinden çıkarılır.
+- **Bildirim akışına etkisi**: her bildirimin `ai_urgency` ve `ai_signals` alanı yazılır; kaydın `urgency_score` değeri en yüksek bildirimdir ve öncelik puanına `max(0, (aciliyet − 5) × 2)` (≤10) olarak eklenir.
+- **Mükerrer tespiti** (`duplicate-detector.ts`): aynı kategori grubundaki açık kayıtlar, birleştirme yarıçapının 4 katı (≥200 m) içinde aranır. `skor = 0,5 × yakınlık + 0,3 × metin benzerliği (gövde Jaccard) + 0,2 × aynı kategori`; ≥0,6 "muhtemel mükerrer". Otomatik birleştirme yarıçapı dışında kalan veya farklı alt kategoriyle girilen tekrarları yakalar.
+- **Birleştirme** (`merge.service.ts`): operatör onayıyla kaynak kaydın bildirimleri, fotoğrafları ve destekleri ana kayda taşınır; sayaçlar, aciliyet, ulaşım etkisi ve öncelik güncellenir; kaynak `DUPLICATE` olur; vatandaşlara yeni takip kodu bildirilir.
+
+| Metod | Yol | Rol | Açıklama |
+|---|---|---|---|
+| POST | `/triage/analyze` | oturum | Canlı ön değerlendirme: aciliyet + gerekçeler, kategori önerisi, ulaşım etkisi, mükerrer şüphelileri (kayıt oluşturmaz) |
+| GET | `/issues/:id/duplicates` | personel | Kayıtla mükerrer olabilecek açık kayıtlar |
+| POST | `/issues/:id/merge` | operatör, birim yön., yönetici | `{ targetIssueId }` — kaydı ana kayda birleştirir |
+
+### Kent Sağlığı Raporu — `src/modules/analytics/city-health.service.ts`
+
+`GET /analytics/city-health?days=90` (analist, operatör, birim yöneticisi kendi birimi, yönetici):
+
+- **KPI'lar** ve önceki eşit dönemle karşılaştırma; **sağlık skoru** = %35 SLA uyumu + %25 tekrarsızlık + %25 gecikmesiz açık iş + %15 çözüm hızı (İyi ≥80, Orta ≥65, Zayıf ≥50, Kritik).
+- **Haftalık eğilim**: açılan / çözülen / SLA aşımıyla çözülen.
+- **Mahalleler**: 10 bin kişi başına bildirim, açık/gecikmiş, SLA uyumu, medyan çözüm, en sık sorun, sağlık skoru.
+- **Ekipler**: ortalama bekleme (bildirim → atama), saha süresi (atama → çözüm), medyan çözüm, SLA uyumu, açık iş yükü.
+- **Hava – arıza ilişkisi**: günlük yağış/kar ile su kaynaklı ve kar/buz işleri; aynı gün ve ertesi gün Spearman sıra korelasyonu.
+- **Kestirimci bakım**: aynı noktada (H3 r10 ≈ 65 m) aynı kategoride ≥2 kez yaşanan sorunlar; olaylar arası medyan süreden sonraki olası arıza tarihi, risk puanı (tekrar, yakın tarih, sıklık, hava bağımlılığı, önem), tetikleyici ve kategoriye özgü kalıcı çözüm önerisi.
+
 ## Veritabanı notları
 
 - Şemanın tek doğruluk kaynağı `prisma/schema.prisma`.

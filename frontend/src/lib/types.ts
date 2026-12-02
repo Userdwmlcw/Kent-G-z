@@ -80,6 +80,8 @@ export interface IssueListItem {
   recurrenceIndex: number;
   mobilityImpact: MobilityImpact | null;
   originChannel: ReportChannel;
+  /** Akıllı sınıflandırma aciliyeti (1–10) */
+  urgencyScore: number | null;
   latitude: number;
   longitude: number;
   category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null; winterOps: boolean };
@@ -127,6 +129,8 @@ export interface IssueDetail extends IssueListItem {
     wasMerged: boolean;
     mergeDistanceM: number | null;
     camera: { id: string; code: string; name: string } | null;
+    aiUrgency: number | null;
+    aiSignals: Array<{ label: string; kind: string; points: number }> | null;
   }>;
   attachments: Array<{
     id: string;
@@ -368,4 +372,116 @@ export interface StaffReportResult {
   report: CreateReportResult;
   assignment: WorkOrderResult | null;
   assignmentSkipped: string | null;
+}
+
+// ── Akıllı sınıflandırma ──────────────────────────────────────────
+
+export type UrgencyLevel = "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+
+export interface DuplicateSuspect {
+  issueId: string;
+  trackingCode: string;
+  title: string;
+  status: IssueStatus;
+  categoryCode: string;
+  distanceM: number;
+  textSimilarity: number;
+  score: number;
+  likely: boolean;
+  reasons: string[];
+}
+
+export interface TriageAnalysis {
+  urgency: {
+    score: number;
+    level: UrgencyLevel;
+    base: number;
+    signals: Array<{ label: string; kind: string; points: number; term: string }>;
+  };
+  suggestedCategory: { id: string; code: string; nameTr: string; confidence: number; terms: string[] } | null;
+  detectedMobilityImpact: MobilityImpact | null;
+  duplicates: DuplicateSuspect[];
+}
+
+export interface MergeResult {
+  target: { id: string; trackingCode: string; reportCount: number };
+  source: { id: string; trackingCode: string };
+  movedReports: number;
+  notifiedCitizenCount: number;
+}
+
+// ── Kent Sağlığı Raporu ───────────────────────────────────────────
+
+export type HealthLevel = "GOOD" | "FAIR" | "POOR" | "CRITICAL";
+
+export interface SetMetrics {
+  total: number;
+  open: number;
+  resolved: number;
+  openOverdue: number;
+  slaCompliance: number | null;
+  medianResolutionHours: number | null;
+  recurrenceRate: number;
+  recurringCount: number;
+  avgUrgency: number | null;
+  healthScore: number;
+}
+
+export interface CityHealthReport {
+  window: { from: string; to: string; days: number };
+  generatedAt: string;
+  kpis: SetMetrics & {
+    level: HealthLevel;
+    previous: { total: number; slaCompliance: number | null; medianResolutionHours: number | null; healthScore: number | null };
+  };
+  weeklyTrend: Array<{ week: string; opened: number; resolved: number; resolvedLate: number }>;
+  categoryGroups: Array<SetMetrics & { group: CategoryGroup }>;
+  neighbourhoods: Array<
+    SetMetrics & {
+      id: string;
+      name: string;
+      district: string;
+      population: number | null;
+      per10k: number | null;
+      topCategory: { name: string; count: number } | null;
+      level: HealthLevel;
+    }
+  >;
+  teams: Array<{
+    id: string;
+    name: string;
+    department: string;
+    assigned: number;
+    resolved: number;
+    openBacklog: number;
+    avgWaitHours: number | null;
+    avgFieldHours: number | null;
+    medianResolutionHours: number | null;
+    slaCompliance: number | null;
+  }>;
+  departments: Array<SetMetrics & { id: string; name: string }>;
+  weather: {
+    series: Array<{ date: string; precipitationMm: number; snowfallCm: number; waterIssues: number; winterIssues: number }>;
+    correlation: { sameDay: number | null; nextDay: number | null; days: number };
+  };
+  maintenance: Array<{
+    key: string;
+    category: { code: string; name: string; group: CategoryGroup };
+    neighbourhood: string | null;
+    latitude: number;
+    longitude: number;
+    occurrences: number;
+    firstAt: string;
+    lastAt: string;
+    medianIntervalDays: number | null;
+    predictedNextAt: string | null;
+    daysUntilNext: number | null;
+    isOpenNow: boolean;
+    weatherLinkedShare: number;
+    riskScore: number;
+    riskLevel: "HIGH" | "MEDIUM" | "LOW";
+    recommendation: string;
+    trigger: string | null;
+    trackingCodes: string[];
+  }>;
 }

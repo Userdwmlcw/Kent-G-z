@@ -20,6 +20,7 @@ import { computeSlaDueDates, DEFAULT_SLA } from "../issues/sla.ts";
 import type { IncomingFile } from "../media/image-processing.ts";
 import { discardPhotos, storePhotos, type StoredPhoto } from "../media/photo-store.ts";
 import { notifyNearbyFieldTeams } from "../dispatch/dispatch.service.ts";
+import { triage, type TriageResult } from "../triage/classifier.ts";
 import { notifyUsers } from "../notifications/notification.service.ts";
 
 // ─────────────────────────────────────────────────────────────
@@ -83,6 +84,8 @@ export interface CreateOrMergeResult {
   photoCount: number;
   /** Yeni kayıt, yakındaki kaç sahadaki ekip personeline anında iletildi */
   nearbyFieldStaffNotified: number;
+  /** Akıllı sınıflandırma sonucu (yeni bildirim için) */
+  triage?: { score: number; level: TriageResult["level"]; signals: string[] } | undefined;
 }
 
 interface NearbyIssueRow {
@@ -356,8 +359,18 @@ export async function createOrMergeReport(
       throw new AppError("RATE_LIMITED", "Kısa sürede çok fazla bildirim yaptınız. Lütfen daha sonra tekrar deneyin.");
     }
   }
-  // Ulaşım etkisi yalnızca kış operasyonu kategorilerinde anlamlıdır
-  const mobilityImpact = category.winterOps ? (input.mobilityImpact ?? null) : null;
+  // Akıllı sınıflandırma: metinden 1–10 aciliyet ve (kış kategorilerinde) ulaşım etkisi
+  const analysis: TriageResult = triage({
+    text: input.description,
+    category: { code: category.code, baseWeight: category.baseWeight, winterOps: category.winterOps },
+    mobilityImpact: input.mobilityImpact,
+  });
+  // Ulaşım etkisi yalnızca kış operasyonu kategorilerinde anlamlıdır; seçilmediyse metinden çıkarılır
+  const mobilityImpact = category.winterOps ? (input.mobilityImpact ?? analysis.detectedMobilityImpact) : null;
+  const aiFields = {
+    aiUrgency: analysis.score,
+    aiSignals: analysis.signals.map((s) => ({ label: s.label, kind: s.kind, points: s.points })),
+  };
 
   // 3) Fotoğraflar (işlem dışında — CPU yoğun) -----------------------------------
   const photos = input.photos && input.photos.length > 0 ? await storePhotos(ctx.storage, input.photos, now) : [];
@@ -420,6 +433,7 @@ export async function createOrMergeReport(
               channel: input.channel ?? ReportChannel.WEB,
               mobilityImpact,
               cameraId: input.cameraId ?? null,
+              ...aiFields,
               wasMerged: true,
               mergeDistanceM: round1(nearby.distance_m),
               idempotencyKey: input.idempotencyKey ?? null,
@@ -438,6 +452,7 @@ export async function createOrMergeReport(
             weatherAlertSeverity: existing.weatherAlert?.severity ?? null,
             recurrenceIndex: existing.recurrenceIndex,
             mobilityImpact: moreSevereMobility(existing.mobilityImpact, mobilityImpact),
+            urgencyScore: Math.max(existing.urgencyScore ?? 0, analysis.score),
           });
 
           // Puan yalnızca yukarı yönlü güncellenir: operatörün elle yükselttiği öncelik düşürülmez.
@@ -461,6 +476,7 @@ export async function createOrMergeReport(
               reportCount: { increment: 1 },
               priorityScore: new Prisma.Decimal(newScore),
               mobilityImpact: moreSevereMobility(existing.mobilityImpact, mobilityImpact),
+              urgencyScore: Math.max(existing.urgencyScore ?? 0, analysis.score),
               priority: newPriority,
               lastReportedAt: now,
               version: { increment: 1 },
@@ -543,6 +559,7 @@ export async function createOrMergeReport(
           weatherAlertSeverity: alert?.severity ?? null,
           recurrenceIndex,
           mobilityImpact,
+          urgencyScore: analysis.score,
         });
         const due = computeSlaDueDates(now, await slaPolicyFor(tx, category.id, priority.priority));
         const neighbourhood = neighbourhoodId
@@ -570,6 +587,7 @@ export async function createOrMergeReport(
             weatherAlertId: alert?.id ?? null,
             nearCriticalFacility,
             mobilityImpact,
+            urgencyScore: analysis.score,
             originChannel: input.channel ?? ReportChannel.WEB,
             firstReportedAt: now,
             lastReportedAt: now,
@@ -593,6 +611,7 @@ export async function createOrMergeReport(
             channel: input.channel ?? ReportChannel.WEB,
             mobilityImpact,
             cameraId: input.cameraId ?? null,
+            ...aiFields,
             wasMerged: false,
             idempotencyKey: input.idempotencyKey ?? null,
             createdAt: now,
@@ -676,7 +695,7 @@ export async function createOrMergeReport(
     // ALREADY_REPORTED durumunda fotoğraflar hiçbir kayda bağlanmadı → temizle
     if (result.outcome === "ALREADY_REPORTED") await discardPhotos(ctx.storage, photos);
     events.flush();
-    return result;
+    return { ...result, triage: { score: analysis.score, level: analysis.level, signals: analysis.signals.map((s) => s.label) } };
   } catch (error) {
     await discardPhotos(ctx.storage, photos);
     // Aynı idempotency anahtarıyla eşzamanlı iki istek: ikincisi UNIQUE ihlaline düşer

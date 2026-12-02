@@ -138,3 +138,18 @@ export const CONDITION_CATEGORY: Partial<Record<CameraCondition, string>> = {
   ROOF_ICE: "WEATHER.ROOF_ICE",
   FLOOD: "WEATHER.FLOOD",
 };
+
+/** Akıllı sınıflandırma aciliyet seviyeleri (1–10) */
+export const URGENCY_LEVEL: Record<"LOW" | "MEDIUM" | "HIGH" | "CRITICAL", { label: string; cssVar: string }> = {
+  LOW: { label: "Düşük", cssVar: "var(--muted)" },
+  MEDIUM: { label: "Orta", cssVar: "var(--normal)" },
+  HIGH: { label: "Yüksek", cssVar: "var(--high)" },
+  CRITICAL: { label: "Kritik", cssVar: "var(--critical)" },
+};
+
+export function urgencyLevelOf(score: number): "LOW" | "MEDIUM" | "HIGH" | "CRITICAL" {
+  if (score >= 9) return "CRITICAL";
+  if (score >= 7) return "HIGH";
+  if (score >= 4) return "MEDIUM";
+  return "LOW";
+}

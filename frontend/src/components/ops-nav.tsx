@@ -1,6 +1,6 @@
 "use client";
 
-import { Map, Video } from "lucide-react";
+import { HeartPulse, Map, Video } from "lucide-react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "./ui/cn";
@@ -8,6 +8,7 @@ import { cn } from "./ui/cn";
 const LINKS = [
   { href: "/komuta", label: "Komuta Haritası", icon: Map },
   { href: "/kameralar", label: "Kamera İzleme", icon: Video },
+  { href: "/rapor", label: "Kent Sağlığı", icon: HeartPulse },
 ];
 
 /** Merkez ekranları arasında geçiş */

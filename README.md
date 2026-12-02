@@ -20,6 +20,10 @@ Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
 |---|---|---|
 | ![](docs/ekran-goruntuleri/vatandas-konum.jpg) | ![](docs/ekran-goruntuleri/komuta-ekip-ata.jpg) | ![](docs/ekran-goruntuleri/saha-gorevler.jpg) |
 
+| Kent Sağlığı Raporu | Akıllı ön değerlendirme | Mükerrer tespiti |
+|---|---|---|
+| ![](docs/ekran-goruntuleri/kent-sagligi-raporu.jpg) | ![](docs/ekran-goruntuleri/vatandas-akilli-on-degerlendirme.jpg) | ![](docs/ekran-goruntuleri/komuta-mukerrer-tespiti.jpg) |
+
 | Kamera İzleme Merkezi | Kış operasyonu (komuta) | Saha: tuzlama / küreme kaydı |
 |---|---|---|
 | ![](docs/ekran-goruntuleri/kamera-izleme-merkezi.jpg) | ![](docs/ekran-goruntuleri/komuta-kis-operasyonu.jpg) | ![](docs/ekran-goruntuleri/saha-kis-mudahale.jpg) |
@@ -56,6 +60,6 @@ Arayüz `http://localhost:3001`, API `http://localhost:3000` adresinde çalış�
 2. ✅ Veritabanı katmanı ve çekirdek servisler (bildirim birleştirme, kör nokta analizi, iş emri akışı)
 3. ✅ Arayüzler: vatandaş portalı, komuta haritası, saha ekranı; saha öncelikli ekip yönlendirme
    ✅ Kış operasyonu (kar birikimi, tuzlama, çatı/saçak buzu) ve Kamera İzleme Merkezi
-4. ⏳ Analitik motoru: Getis-Ord Gi\*, DBSCAN, kronik nokta skoru, hava durumu korelasyonu, risk tahmini
-5. ⏳ Analitik panoları, trend grafikleri, raporlama
+4. ✅ Akıllı analiz: metinden 1–10 aciliyet ve kategori önerisi, mükerrer tespiti ve birleştirme; Kent Sağlığı Raporu (mahalle yoğunluğu, ekip SLA'ları, yağış–arıza ilişkisi, kestirimci bakım)
+5. ⏳ İleri istatistik: Getis-Ord Gi\*, DBSCAN, mevsimsel ayrıştırma, risk tahmini modeli
 6. ⏳ Güvenlik sıkılaştırma (yenileme anahtarı, 2FA), WebSocket, CI/CD ve sunum demosu

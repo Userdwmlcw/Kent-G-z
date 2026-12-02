@@ -10,6 +10,7 @@ Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS 4 · 
 | `/komuta` | **Komuta ve Kontrol Haritası**: canlı akış + filtreler (kış operasyonu, kamera/merkez kaynaklı dahil), kümeli pinler, kör nokta ısı haritası ve altıgenleri, sahadaki ekipler, kent kameraları, "Ekip Ata" paneli | Operatör, birim yöneticisi, analist, yönetici |
 | `/kameralar` | **Kamera İzleme Merkezi**: kent kameraları duvarı, anlık gözlem kaydı (durum değişimi geçmişi), kameradan "Sorun raporla ve ekibe gönder" | Operatör, birim yöneticisi, yönetici (analist yalnızca izler) |
 | `/saha` | **Saha Ekibi Görev Ekranı** (telefon): görevler, Google Haritalar yol tarifi, "Onarım Tamamlandı" fotoğrafı, vardiya durumu ve konum paylaşımı | Saha personeli |
+| `/rapor` | **Kent Sağlığı Raporu** (Recharts): sağlık skoru ve KPI'lar, haftalık eğilim, yağış–arıza ilişkisi, kestirimci bakım listesi, mahalle yoğunluğu, ekip müdahale süreleri ve SLA uyumu, mahalle karnesi; yazdır/PDF | Analist, operatör, birim yöneticisi, yönetici |
 | `/giris` | Giriş / vatandaş kaydı (demo hesap kısayollarıyla) | — |
 
 Ekran görüntüleri: [`docs/ekran-goruntuleri/`](../docs/ekran-goruntuleri/)
@@ -80,6 +81,20 @@ Her arıza panelinde ve saha görev kartında:
 - **Google Haritalar'da aç** ve **Yol tarifi** bağlantıları. API anahtarı gerektirmez, telefonda Google Maps uygulamasını açar.
 
 Backend, ekibe giden atama bildiriminin metnine ve verisine de aynı koordinatları ve yol tarifi bağlantısını ekler.
+
+## Akıllı sınıflandırma ve mükerrer tespiti
+
+- Vatandaş açıklama yazdıkça (600 ms gecikmeyle) **Akıllı ön değerlendirme** kutusu 1–10 aciliyeti, gerekçeleri ("+3 Yaralanma", "+2 Okul çevresi"), varsa daha uygun kategoriyi ("Değiştir"), metinden algılanan ulaşım etkisini ve yakındaki olası mükerrer kayıtları gösterir.
+- Komuta panelinde **Akıllı değerlendirme** bölümü kaydın aciliyetini, tüm bildirimlerden toplanan gerekçeleri ve mükerrer şüphelilerini (benzerlik yüzdesi ve nedenleriyle) listeler; operatör "Bu kayıtla birleştir → Onayla" ile kaydı ana kayda taşır.
+- Akışta aciliyeti 7 ve üstü olan kayıtlarda "✦ 8/10" rozeti görünür; aynı öncelik sınıfındaki kayıtlar aciliyete göre sıralanır.
+
+## Kent Sağlığı Raporu
+
+- Grafikler Recharts ile çizilir. Renkler, doğrulanmış kategorik paletten sabit sırayla gelir (mavi, turuncu, camgöbeği). Palet açık ve koyu temada renk körlüğü ayrımı ve normal görüş testlerinden geçer.
+- Çift eksen kullanılmaz: yağış ile arıza sayısı aynı zaman ekseninde iki ayrı grafiktir; süre ile yüzde ayrı grafiklerdedir.
+- Her grafikte ipucu (tooltip) ve lejant vardır; çok serili çizgilerde serinin sonunda doğrudan etiket bulunur. Her grafiğin **Tablo** görünümü vardır (renk ayrımı yapamayan okuyucular ve yazdırma için).
+- Durum renkleri (İyi / Orta / Zayıf / Kritik, risk seviyeleri) yalnızca durum için kullanılır ve her zaman ikon ve etiketle birlikte gösterilir.
+- Dönem 30 / 90 / 180 gün seçilebilir; "Yazdır / PDF" yazdırma görünümüne uygun çıktı verir.
 
 ## Kış operasyonu (kar, buzlanma, çatı buzu)
 

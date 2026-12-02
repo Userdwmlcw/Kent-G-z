@@ -16,7 +16,7 @@ import {
   Trash2,
   type LucideIcon,
 } from "lucide-react";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { LocationPickerMap } from "@/components/map/lazy";
 import { PhotoPicker } from "@/components/photo-picker";
 import { Button } from "@/components/ui/button";
@@ -30,7 +30,8 @@ import { useSession } from "@/lib/auth";
 import { decimalText, isInServiceArea, type LatLng } from "@/lib/geo";
 import { CITIZEN_TILES, MOBILITY, MOBILITY_ORDER, type CitizenCategoryTile } from "@/lib/issue-style";
 import { queryKeys, useCategories } from "@/lib/queries";
-import type { CreateReportResult, DuplicateCandidate, MobilityImpact } from "@/lib/types";
+import type { CreateReportResult, MobilityImpact } from "@/lib/types";
+import { TriagePanel } from "./triage-panel";
 import { InlineAuth } from "./inline-auth";
 
 const TILE_ICON: Record<CitizenCategoryTile["icon"], LucideIcon> = {
@@ -95,7 +96,6 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
   const [mobility, setMobility] = useState<MobilityImpact | null>(null);
   /** Aynı taslağın tekrar gönderiminde aynı anahtar kullanılır (çift kayıt önlenir); ilk gönderimde üretilir */
   const draftKey = useRef<string | null>(null);
-  const [duplicates, setDuplicates] = useState<DuplicateCandidate[]>([]);
   const [submitting, setSubmitting] = useState(false);
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [result, setResult] = useState<CreateReportResult | null>(null);
@@ -112,18 +112,13 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
   const selectedCategory = categories.data?.find((c) => c.id === categoryId) ?? null;
   const outside = point !== null && !isInServiceArea(point);
 
-  // Ayrıntılar adımına gelince yakındaki açık kayıtları kontrol et (giriş yapılmışsa)
-  useEffect(() => {
-    if (step !== 3 || !session || !point || !categoryId) return;
-    const controller = new AbortController();
-    api<{ candidates: DuplicateCandidate[] }>("/reports/check-duplicates", {
-      body: { categoryId, latitude: point.latitude, longitude: point.longitude },
-      signal: controller.signal,
-    })
-      .then((r) => setDuplicates(r.candidates))
-      .catch(() => setDuplicates([]));
-    return () => controller.abort();
-  }, [step, session, point, categoryId]);
+  /** Akıllı ön değerlendirmenin önerdiği kategoriye geç (ilgili kutu da seçilir) */
+  const switchCategory = (id: string) => {
+    const c = categories.data?.find((x) => x.id === id);
+    if (!c) return;
+    setCategoryId(id);
+    setTileKey(CITIZEN_TILES.find((t) => t.groups.includes(c.group))?.key ?? tileKey);
+  };
 
   const locate = () => {
     if (!("geolocation" in navigator)) {
@@ -189,7 +184,6 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
     setPhotos([]);
     setAnonymous(false);
     setMobility(null);
-    setDuplicates([]);
     setResult(null);
     setSubmitError(null);
     draftKey.current = null;
@@ -416,14 +410,6 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
             </p>
           </div>
 
-          {duplicates.length > 0 && (
-            <Notice tone="info">
-              <strong>Yakında aynı sorun bildirilmiş olabilir.</strong> {Math.round(duplicates[0]?.distanceM ?? 0)} m uzaklıkta açık bir kayıt
-              ({duplicates[0]?.trackingCode}, {duplicates[0]?.reportCount} bildirim) var. Gönderirseniz bildiriminiz bu kayda eklenir ve
-              önceliğini yükseltir.
-            </Notice>
-          )}
-
           <div>
             <Label>Fotoğraflar</Label>
             <PhotoPicker files={photos} onChange={setPhotos} />
@@ -463,6 +449,17 @@ export function ReportWizard({ onTrack }: { onTrack: (code: string) => void }) {
                 ))}
               </div>
             </div>
+          )}
+
+          {categoryId && (
+            <TriagePanel
+              categoryId={categoryId}
+              text={description}
+              point={point}
+              mobility={selectedCategory?.winterOps ? mobility : null}
+              onSwitchCategory={switchCategory}
+              onAcceptMobility={setMobility}
+            />
           )}
 
           <div>

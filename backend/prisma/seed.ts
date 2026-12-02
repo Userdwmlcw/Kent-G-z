@@ -34,6 +34,7 @@ import { destinationPoint, h3Indexes, haversineMeters, type LatLng } from "../sr
 import { createPrismaClient } from "../src/lib/prisma.ts";
 import { generateTrackingCode } from "../src/lib/tracking-code.ts";
 import { computePriority } from "../src/modules/issues/priority.ts";
+import { triage } from "../src/modules/triage/classifier.ts";
 import { computeSlaDueDates, DEFAULT_SLA } from "../src/modules/issues/sla.ts";
 import {
   CAMERAS,
@@ -41,6 +42,7 @@ import {
   CRITICAL_FACILITIES,
   DEPARTMENTS,
   DEPOTS,
+  DESCRIPTIONS,
   DISTRICTS,
   FIELD_POSITIONS,
   FIRST_NAMES,
@@ -549,7 +551,18 @@ class IssueBuilder {
     const fromCamera = nearCamera !== null && category.group === "WEATHER" && rand() < 0.45;
     if (fromCamera) reporters[0] = this.deps.operatorId;
 
+    // Vatandaş açıklamaları ve akıllı sınıflandırma (1–10 aciliyet)
+    const pool = DESCRIPTIONS[category.code] ?? [];
+    const reportTexts = reporters.map((_, index) =>
+      index === 0 ? (pool.length > 0 && rand() < 0.85 ? pick(pool) : input.description) : pool.length > 0 && rand() < 0.4 ? pick(pool) : null,
+    );
+    const triages = reportTexts.map((text) =>
+      triage({ text, category: { code: category.code, baseWeight: category.baseWeight, winterOps: category.winterOps ?? false } }),
+    );
+    const urgencyScore = Math.max(...triages.map((t) => t.score));
+
     const priority = computePriority({
+      urgencyScore,
       categoryBaseWeight: category.baseWeight,
       reportCount,
       supportCount: supporters.length,
@@ -642,6 +655,7 @@ class IssueBuilder {
       resolutionNote: resolvedAt ? resolutionNoteFor(category) : null,
       resolutionActions: resolvedAt && category.winterOps ? actionsFor(category) : [],
       mobilityImpact,
+      urgencyScore,
       originChannel: fromCamera ? ReportChannel.CAMERA : ReportChannel.WEB,
       resolvedById: resolvedAt ? agent : null,
       firstReportedAt: reportedAt,
@@ -669,7 +683,9 @@ class IssueBuilder {
         reporterId,
         isAnonymous: rand() < 0.1,
         categoryId: must(this.deps.categoryIds.get(category.code)),
-        description: index === 0 ? input.description : null,
+        description: reportTexts[index] ?? null,
+        aiUrgency: triages[index]?.score ?? null,
+        aiSignals: (triages[index]?.signals ?? []).map((s) => ({ label: s.label, kind: s.kind, points: s.points })),
         latitude: reportPoint.latitude,
         longitude: reportPoint.longitude,
         locationAccuracyM: round1(randBetween(4, 35)),

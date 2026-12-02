@@ -38,6 +38,7 @@ const issueListSelect = {
   recurrenceIndex: true,
   mobilityImpact: true,
   originChannel: true,
+  urgencyScore: true,
   latitude: true,
   longitude: true,
   reportCount: true,
@@ -70,6 +71,8 @@ export interface IssueListItem {
   recurrenceIndex: number;
   mobilityImpact: MobilityImpact | null;
   originChannel: ReportChannel;
+  /** Akıllı sınıflandırma aciliyeti (1–10) */
+  urgencyScore: number | null;
   latitude: number;
   longitude: number;
   category: { code: string; name: string; group: CategoryGroup; color: string | null; icon: string | null; winterOps: boolean };
@@ -102,6 +105,7 @@ export function toListItem(row: IssueListRow, now: Date): IssueListItem {
     recurrenceIndex: row.recurrenceIndex,
     mobilityImpact: row.mobilityImpact,
     originChannel: row.originChannel,
+    urgencyScore: row.urgencyScore,
     latitude: row.latitude,
     longitude: row.longitude,
     category: {
@@ -210,6 +214,8 @@ export async function issueRoutes(app: FastifyInstance, ctx: ServiceContext): Pr
             wasMerged: true,
             mergeDistanceM: true,
             camera: { select: { id: true, code: true, name: true } },
+            aiUrgency: true,
+            aiSignals: true,
           },
         },
         attachments: {

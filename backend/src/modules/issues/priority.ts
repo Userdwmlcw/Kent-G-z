@@ -13,6 +13,7 @@ import { AlertSeverity, MobilityImpact, Priority } from "../../generated/prisma/
  * | Aktif hava uyarısı          | SARI 5 / TURUNCU 8 / KIRMIZI 10         | 10   |
  * | Kronik nokta (tekrar)       | min(10, 4 × recurrenceIndex)            | 10   |
  * | Ulaşım etkisi (kış)         | yavaş 3 / yaya 5 / araç 7 / kapalı 10   | 10   |
+ * | Metin aciliyeti (1–10)      | max(0, (aciliyet − 5) × 2)              | 10   |
  *
  * Toplam 100 ile sınırlanır.
  *
@@ -28,6 +29,8 @@ export interface PriorityInput {
   weatherAlertSeverity: AlertSeverity | null;
   recurrenceIndex: number;
   mobilityImpact?: MobilityImpact | null | undefined;
+  /** Akıllı sınıflandırmanın 1–10 aciliyet puanı */
+  urgencyScore?: number | null | undefined;
 }
 
 export interface PriorityBreakdown {
@@ -39,6 +42,7 @@ export interface PriorityBreakdown {
   weather: number;
   recurrence: number;
   mobility: number;
+  textUrgency: number;
 }
 
 export interface PriorityResult {
@@ -82,6 +86,7 @@ export function computePriority(input: PriorityInput): PriorityResult {
     weather: input.weatherAlertSeverity ? WEATHER_POINTS[input.weatherAlertSeverity] : 0,
     recurrence: Math.min(10, 4 * Math.max(0, input.recurrenceIndex)),
     mobility: input.mobilityImpact ? MOBILITY_POINTS[input.mobilityImpact] : 0,
+    textUrgency: input.urgencyScore ? clamp((input.urgencyScore - 5) * 2, 0, 10) : 0,
   };
   const roundedBreakdown = Object.fromEntries(
     Object.entries(breakdown).map(([key, value]) => [key, round2(value)]),

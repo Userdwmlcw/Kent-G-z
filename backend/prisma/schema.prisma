@@ -446,6 +446,8 @@ model Issue {
   resolutionNote       String?                                @map("resolution_note")
   resolutionActions    ResolutionAction[]                     @default([]) @map("resolution_actions")
   mobilityImpact       MobilityImpact?                        @map("mobility_impact")
+  /// Akıllı sınıflandırma: 1–10 aciliyet (bildirimlerdeki en yüksek değer)
+  urgencyScore         Int?                                   @map("urgency_score") @db.SmallInt
   /// Kaydı ilk açan kanal (vatandaş / kamera / personel)
   originChannel        ReportChannel                          @default(WEB) @map("origin_channel")
   resolvedById         String?                                @map("resolved_by_id") @db.Uuid
@@ -507,6 +509,9 @@ model Report {
   citizenUrgency    Int             @default(2) @map("citizen_urgency") @db.SmallInt
   channel           ReportChannel   @default(WEB)
   mobilityImpact    MobilityImpact? @map("mobility_impact")
+  /// Akıllı sınıflandırma sonucu: 1–10 aciliyet ve gerekçe sinyalleri
+  aiUrgency         Int?            @map("ai_urgency") @db.SmallInt
+  aiSignals         Json?           @map("ai_signals")
   /// Kameradan raporlandıysa kamera
   cameraId          String?         @map("camera_id") @db.Uuid
   /// Bu bildirim mevcut bir sorunla birleştirildi mi
