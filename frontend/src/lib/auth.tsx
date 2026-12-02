@@ -1,7 +1,5 @@
-"use client";
-
 import { useCallback, useSyncExternalStore } from "react";
-import { api } from "./api";
+import { api, API_BASE } from "./api";
 import { clearSession, readSession, saveSession, subscribeSession, type Session } from "./session";
 import type { AuthResult } from "./types";
 
@@ -42,7 +40,13 @@ export function useSession(): {
     [],
   );
 
-  return { session, login, register, logout: clearSession };
+  const logout = useCallback(() => {
+    // Yenileme anahtarı ailesini sunucuda da iptal et (çerez httpOnly olduğu için yalnızca sunucu silebilir)
+    void fetch(`${API_BASE}/auth/logout`, { method: "POST", credentials: "same-origin" }).catch(() => undefined);
+    clearSession();
+  }, []);
+
+  return { session, login, register, logout };
 }
 
 /** Bileşen istemcide hidrasyonunu tamamladı mı (sessionStorage okumadan önce beklemek için) */

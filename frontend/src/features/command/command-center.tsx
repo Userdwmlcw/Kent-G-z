@@ -1,5 +1,3 @@
-"use client";
-
 import { AlertOctagon, ListFilter, LogOut, PanelRight, Radio, RotateCcw, Siren, Truck, X } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";
@@ -16,7 +14,7 @@ import { errorMessage } from "@/lib/api";
 import { useSession } from "@/lib/auth";
 import { formatTime } from "@/lib/format";
 import { LIVE_INTERVAL_MS, useBlindSpots, useCameras, useIssues, useTeamSuggestions, useTeams } from "@/lib/queries";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { AssignPanel } from "./assign-panel";
 import { FeedFiltersBar, LiveFeed, sortForFeed } from "./feed-panel";
 import { activeFilterCount, applyFilters, DEFAULT_FILTERS, type FeedFilters } from "./filters";
@@ -40,7 +38,7 @@ function CommandCenterInner() {
   const { session, logout } = useSession();
   const issuesQuery = useIssues();
   const teamsQuery = useTeams();
-  const router = useRouter();
+  const navigate = useNavigate();
   const [layers, setLayers] = useState<CommandMapLayers>({ pins: true, heat: true, blindSpots: false, teams: true, cameras: true });
   const camerasQuery = useCameras(layers.cameras);
   const blindSpotsQuery = useBlindSpots(30, true);
@@ -214,7 +212,7 @@ function CommandCenterInner() {
               highlightedTeamId={highlightedTeamId}
               focusPoint={focusPoint}
               cameras={camerasQuery.data}
-              onCameraClick={(code) => router.push(`/kameralar?kamera=${encodeURIComponent(code)}`)}
+              onCameraClick={(code) => navigate(`/kameralar?kamera=${encodeURIComponent(code)}`)}
             />
           )}
           <div className="pointer-events-none absolute left-3 top-3 z-10 flex flex-col gap-2">

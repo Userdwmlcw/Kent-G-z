@@ -1,5 +1,3 @@
-"use client";
-
 import { Camera, ImagePlus, X } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { compressImage } from "@/lib/image";
@@ -42,7 +40,7 @@ export function PhotoPicker({
       <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">
         {previews.map((url, i) => (
           <div key={url} className="relative aspect-square overflow-hidden rounded-lg border border-border">
-            {/* eslint-disable-next-line @next/next/no-img-element -- yerel önizleme */}
+            
             <img src={url} alt={`Seçilen fotoğraf ${i + 1}`} className="size-full object-cover" />
             <button
               type="button"

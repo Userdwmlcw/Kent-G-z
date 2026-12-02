@@ -1,5 +1,3 @@
-"use client";
-
 import { Lightbulb, MapPin, Recycle, Trash2 } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";

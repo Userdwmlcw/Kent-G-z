@@ -1,7 +1,5 @@
-"use client";
-
 import { HardHat, Map, Megaphone, ShieldCheck } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { useNavigate } from "react-router";
 import { useState, type FormEvent } from "react";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -13,7 +11,7 @@ import { errorMessage } from "@/lib/api";
 import { useHydrated, useSession } from "@/lib/auth";
 import { homeForRole } from "@/lib/session";
 
-const DEMO_MODE = process.env.NEXT_PUBLIC_DEMO_MODE === "true";
+const DEMO_MODE = import.meta.env.VITE_DEMO_MODE === "true";
 const DEMO_PASSWORD = "KentGoz!2026";
 const DEMO_ACCOUNTS = [
   { email: "operator@kentgoz.test", label: "Operatör", icon: Map },
@@ -29,7 +27,7 @@ function safeNext(): string | null {
 }
 
 export function LoginScreen() {
-  const router = useRouter();
+  const navigate = useNavigate();
   const { login, register } = useSession();
   const [mode, setMode] = useState<"login" | "register">("login");
   const [email, setEmail] = useState("");
@@ -51,7 +49,7 @@ export function LoginScreen() {
         mode === "login"
           ? await login(email, password)
           : await register({ fullName, email, password, kvkkConsent: true });
-      router.push(safeNext() ?? homeForRole(session.user.role));
+      navigate(safeNext() ?? homeForRole(session.user.role));
     } catch (err) {
       setError(errorMessage(err));
       setPending(false);

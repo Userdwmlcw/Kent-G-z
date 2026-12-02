@@ -1,5 +1,3 @@
-"use client";
-
 import { useEffect, useState } from "react";
 
 /** Değer değişmeyi bıraktıktan `delay` ms sonra güncellenir (yazarken her tuşta istek atılmasın) */

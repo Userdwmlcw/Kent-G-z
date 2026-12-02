@@ -1,5 +1,3 @@
-"use client";
-
 import { ImageOff } from "lucide-react";
 import { useEffect, useState } from "react";
 import { fetchAuthorizedBlob } from "@/lib/api";
@@ -35,6 +33,5 @@ export function AuthImage({ src, alt, className }: { src: string; alt: string; c
     );
   }
   if (!state.url) return <Skeleton className={className} />;
-  // eslint-disable-next-line @next/next/no-img-element -- blob URL, next/image optimizasyonu uygulanamaz
   return <img src={state.url} alt={alt} className={cn("object-cover", className)} />;
 }

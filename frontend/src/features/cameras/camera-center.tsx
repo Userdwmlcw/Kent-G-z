@@ -1,5 +1,3 @@
-"use client";
-
 import { AlertTriangle, LogOut, Snowflake, Video } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";

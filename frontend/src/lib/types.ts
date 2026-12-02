@@ -181,12 +181,15 @@ export type BlindSpotLevel = "CRITICAL" | "HIGH" | "MEDIUM" | "LOW";
 export interface BlindSpotReport {
   window: { from: string; to: string; days: number };
   resolution: number;
+  generatedAt: string;
   summary: {
     totalIssues: number;
     cellsAnalyzed: number;
     blindSpotCount: number;
     byLevel: Record<BlindSpotLevel, number>;
     maxDensityScore: number;
+    /** Getis-Ord Gi* ile istatistiksel olarak anlamlı (≥%90 güven) sıcak nokta sayısı */
+    significantHotspots: number;
   };
   heatmap: { points: Array<[number, number, number]>; maxIntensity: 1 };
   hexagons: {
@@ -204,6 +207,8 @@ export interface BlindSpotReport {
         recurrenceCount: number;
         avgDelayHours: number;
         isBlindSpot: boolean;
+        /** Getis-Ord Gi* z-skoru */
+        giStar: number;
       };
     }>;
   };
@@ -212,7 +217,7 @@ export interface BlindSpotReport {
     center: { latitude: number; longitude: number };
     level: BlindSpotLevel;
     reasons: string[];
-    scores: { densityScore: number };
+    scores: { densityScore: number; giStar: number; giConfidence: 90 | 95 | 99 | null };
     metrics: { issueCount: number; overdueCount: number; recurrenceCount: number; avgDelayHours: number };
     neighbourhood: string | null;
     dominantCategory: { code: string; name: string };

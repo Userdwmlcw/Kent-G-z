@@ -1,4 +1,5 @@
-import { clearSession, readSession } from "./session";
+import { clearSession, readSession, saveSession } from "./session";
+import type { AuthResult } from "./types";
 
 /** Backend'in standart yanıt zarfı */
 type Envelope<T> =
@@ -31,18 +32,41 @@ interface RequestOptions {
   signal?: AbortSignal;
 }
 
+let refreshing: Promise<boolean> | null = null;
+
+/**
+ * Erişim anahtarının süresi dolduğunda httpOnly çerezdeki yenileme anahtarıyla yeni anahtar alır.
+ * Aynı anda gelen 401'ler tek bir yenileme isteğini paylaşır (yenileme anahtarı tek kullanımlıktır).
+ */
+export function refreshSession(): Promise<boolean> {
+  refreshing ??= (async () => {
+    try {
+      const response = await fetch(`${API_BASE}/auth/refresh`, { method: "POST", credentials: "same-origin" });
+      if (!response.ok) return false;
+      const payload = (await response.json()) as Envelope<AuthResult>;
+      if (!payload.success) return false;
+      saveSession(payload.data);
+      return true;
+    } catch {
+      return false;
+    } finally {
+      setTimeout(() => (refreshing = null), 0);
+    }
+  })();
+  return refreshing;
+}
+
 /** 401 alındığında oturumu temizleyip giriş sayfasına yönlendirir */
 function handleUnauthorized(): void {
   clearSession();
   if (typeof window !== "undefined" && !window.location.pathname.startsWith("/giris")) {
     const next = encodeURIComponent(window.location.pathname);
     // React dışı modül: tam sayfa yönlendirme önbellekteki tüm oturumlu verileri de temizler
-    // eslint-disable-next-line @next/next/no-location-assign-relative-destination
     window.location.assign(`/giris?next=${next}&expired=1`);
   }
 }
 
-export async function api<T>(path: string, options: RequestOptions = {}): Promise<T> {
+export async function api<T>(path: string, options: RequestOptions = {}, retried = false): Promise<T> {
   const headers: Record<string, string> = { Accept: "application/json", ...options.headers };
   const session = options.anonymous ? null : readSession();
   if (session) headers.Authorization = `Bearer ${session.accessToken}`;
@@ -61,13 +85,14 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
       headers,
       body,
       signal: options.signal,
+      credentials: "same-origin",
     });
   } catch (error) {
     if ((error as Error).name === "AbortError") throw error;
     throw new ApiError(0, "NETWORK_ERROR", "Sunucuya ulaşılamadı. İnternet bağlantınızı kontrol edin.");
   }
 
-  let payload: Envelope<T> | null = null;
+  let payload: Envelope<T> | null;
   try {
     payload = (await response.json()) as Envelope<T>;
   } catch {
@@ -78,19 +103,23 @@ export async function api<T>(path: string, options: RequestOptions = {}): Promis
     throw new ApiError(response.status, "BAD_RESPONSE", `Sunucudan beklenmeyen yanıt (HTTP ${response.status}).`);
   }
   if (!payload.success) {
-    if (response.status === 401 && session) handleUnauthorized();
+    if (response.status === 401 && session) {
+      if (!retried && (await refreshSession())) return api<T>(path, options, true);
+      handleUnauthorized();
+    }
     throw new ApiError(response.status, payload.error.code, payload.error.message, payload.error.details ?? []);
   }
   return payload.data;
 }
 
 /** Kimlik doğrulamalı görseli blob olarak indirir (img etiketi Authorization başlığı gönderemez) */
-export async function fetchAuthorizedBlob(url: string, signal?: AbortSignal): Promise<Blob> {
+export async function fetchAuthorizedBlob(url: string, signal?: AbortSignal, retried = false): Promise<Blob> {
   const session = readSession();
   const response = await fetch(url, {
     headers: session ? { Authorization: `Bearer ${session.accessToken}` } : {},
     signal,
   });
+  if (response.status === 401 && !retried && (await refreshSession())) return fetchAuthorizedBlob(url, signal, true);
   if (!response.ok) throw new ApiError(response.status, "MEDIA_ERROR", "Görsel yüklenemedi.");
   return response.blob();
 }

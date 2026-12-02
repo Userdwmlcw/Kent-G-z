@@ -1,5 +1,3 @@
-"use client";
-
 import { VideoOff } from "lucide-react";
 import { forwardRef, useEffect, useImperativeHandle, useRef, useState } from "react";
 import type { CameraSummary } from "@/lib/types";
@@ -321,7 +319,6 @@ export const CameraFeed = forwardRef<CameraFeedHandle, { camera: CameraSummary; 
       ) : camera.streamType === "HLS" ? (
         <video ref={media} className="size-full object-cover" muted autoPlay playsInline crossOrigin="anonymous" />
       ) : (
-        // eslint-disable-next-line @next/next/no-img-element -- canlı MJPEG / anlık görüntü akışı
         <img
           ref={media}
           src={camera.streamType === "SNAPSHOT" ? `${camera.streamUrl}${camera.streamUrl?.includes("?") ? "&" : "?"}t=${tick}` : (camera.streamUrl ?? "")}

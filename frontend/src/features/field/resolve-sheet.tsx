@@ -1,5 +1,3 @@
-"use client";
-
 import { CheckCircle2, Snowflake, X } from "lucide-react";
 import { useEffect, useState } from "react";
 import { PhotoPicker } from "@/components/photo-picker";

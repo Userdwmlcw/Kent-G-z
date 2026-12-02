@@ -1,5 +1,3 @@
-"use client";
-
 import { LogOut } from "lucide-react";
 import { useSession } from "@/lib/auth";
 import { Brand } from "./brand";

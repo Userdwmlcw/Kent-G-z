@@ -1,5 +1,3 @@
-"use client";
-
 import { Flame, Truck } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { ListSkeleton } from "@/components/ui/skeleton";
@@ -48,7 +46,7 @@ export function OverviewPanel({
           <h2 className="flex items-center gap-1.5 text-sm font-semibold text-fg">
             <Flame className="size-4 text-critical" /> Kör noktalar
           </h2>
-          <span className="text-[11px] text-muted">Son {blindSpots?.window.days ?? 30} gün · H3 altıgen</span>
+          <span className="text-[11px] text-muted">Son {blindSpots?.window.days ?? 30} gün · H3 altıgen · Gi*</span>
         </div>
         <p className="mb-3 text-xs text-muted">Sık arıza veren veya çözümü geciken bölgeler. Tıklayınca harita odaklanır.</p>
         {blindSpotsLoading && <ListSkeleton rows={4} />}
@@ -79,6 +77,11 @@ export function OverviewPanel({
                   </p>
                   <div className="mt-2 flex flex-wrap gap-1">
                     <Badge color={LEVEL_COLOR[b.level]}>{LEVEL_LABEL[b.level]}</Badge>
+                    {b.scores.giConfidence !== null && b.scores.giConfidence !== undefined && (
+                      <Badge color="var(--recurring)" title={`Getis-Ord Gi* z = ${b.scores.giStar}`}>
+                        Anlamlı sıcak nokta · %{b.scores.giConfidence}
+                      </Badge>
+                    )}
                     {b.reasons.map((r) => (
                       <Badge key={r}>{REASON_LABEL[r] ?? r}</Badge>
                     ))}

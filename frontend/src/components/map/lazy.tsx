@@ -1,33 +1,24 @@
-"use client";
-
 /**
- * Harita bileşenleri yalnızca tarayıcıda çalışır (window/google nesneleri, WebGL).
- * Bu yüzden `next/dynamic` ile `ssr: false` olarak yüklenir; yüklenirken iskelet gösterilir.
+ * Harita bileşenleri ayrı bir paket parçasına (chunk) bölünür ve yalnızca gerektiğinde yüklenir;
+ * yüklenirken iskelet gösterilir.
  */
-import dynamic from "next/dynamic";
+import { lazy, Suspense, type ComponentProps, type ComponentType } from "react";
 import { MapSkeleton } from "../ui/skeleton";
 
-export const CommandMap = dynamic(() => import("./command-map"), {
-  ssr: false,
-  loading: () => <MapSkeleton label="Komuta haritası yükleniyor…" />,
-});
+// eslint-disable-next-line @typescript-eslint/no-explicit-any -- genel bileşen sarmalayıcı
+function lazyMap<C extends ComponentType<any>>(load: () => Promise<{ default: C }>, label: string) {
+  const Inner = lazy(load);
+  return function LazyMap(props: ComponentProps<C>) {
+    return (
+      <Suspense fallback={<MapSkeleton label={label} />}>
+        <Inner {...props} />
+      </Suspense>
+    );
+  };
+}
 
-export const LocationPickerMap = dynamic(() => import("./location-picker-map"), {
-  ssr: false,
-  loading: () => <MapSkeleton label="Harita yükleniyor…" />,
-});
-
-export const TaskMap = dynamic(() => import("./task-map"), {
-  ssr: false,
-  loading: () => <MapSkeleton label="Görev haritası yükleniyor…" />,
-});
-
-export const WasteMap = dynamic(() => import("./waste-map"), {
-  ssr: false,
-  loading: () => <MapSkeleton label="Konteyner haritası yükleniyor…" />,
-});
-
-export const DroneMap = dynamic(() => import("./drone-map"), {
-  ssr: false,
-  loading: () => <MapSkeleton label="Drone haritası yükleniyor…" />,
-});
+export const CommandMap = lazyMap(() => import("./command-map"), "Komuta haritası yükleniyor…");
+export const LocationPickerMap = lazyMap(() => import("./location-picker-map"), "Harita yükleniyor…");
+export const TaskMap = lazyMap(() => import("./task-map"), "Görev haritası yükleniyor…");
+export const WasteMap = lazyMap(() => import("./waste-map"), "Konteyner haritası yükleniyor…");
+export const DroneMap = lazyMap(() => import("./drone-map"), "Drone haritası yükleniyor…");

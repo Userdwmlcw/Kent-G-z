@@ -1,6 +1,9 @@
-node_modules
-dist
-storage
+.venv
 .env
-src/generated
-coverage
+.device-keys.json
+storage
+__pycache__
+.pytest_cache
+.mypy_cache
+.ruff_cache
+tests

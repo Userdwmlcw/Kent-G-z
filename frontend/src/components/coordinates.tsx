@@ -1,5 +1,3 @@
-"use client";
-
 import { Check, Copy, ExternalLink, Navigation } from "lucide-react";
 import { useState } from "react";
 import { decimalText, directionsUrl, googleMapsUrl, type LatLng } from "@/lib/geo";

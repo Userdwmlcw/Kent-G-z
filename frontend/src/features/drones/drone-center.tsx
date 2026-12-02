@@ -1,5 +1,3 @@
-"use client";
-
 import { BatteryMedium, Plane, Route } from "lucide-react";
 import { useState } from "react";
 import { AuthGate } from "@/components/auth-gate";

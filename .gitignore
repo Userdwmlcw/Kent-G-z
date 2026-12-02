@@ -5,8 +5,14 @@ coverage/
 .env.*
 !.env.example
 storage/
-backend/src/generated/
 *.log
 .DS_Store
 .vscode/
 .idea/
+.venv/
+__pycache__/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.device-keys.json
+*.tsbuildinfo

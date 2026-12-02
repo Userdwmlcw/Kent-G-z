@@ -1,0 +1,188 @@
+@import "tailwindcss";
+
+/* Koyu tema <html data-theme="dark"> ile etkinleşir (bkz. layout.tsx tema betiği) */
+@custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
+
+:root {
+  color-scheme: light;
+  --bg: #f1f5f9;
+  --surface: #ffffff;
+  --surface-2: #f8fafc;
+  --surface-3: #eef2f7;
+  --border: #e2e8f0;
+  --border-strong: #cbd5e1;
+  --fg: #0f172a;
+  --fg-2: #334155;
+  --muted: #64748b;
+  --accent: #1d4ed8;
+  --accent-fg: #ffffff;
+  --accent-soft: #dbeafe;
+
+  /* Semantik durum renkleri */
+  --critical: #dc2626;
+  --high: #ea580c;
+  --normal: #2563eb;
+  --resolved: #16a34a;
+  --recurring: #9333ea;
+  --warning: #d97706;
+
+  /* Grafik serileri — doğrulanmış kategorik palet, sabit sıra (mavi, turuncu, camgöbeği) */
+  --series-1: #257de0;
+  --series-2: #f47230;
+  --series-3: #00b894;
+  --chart-grid: #e8edf3;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #020617;
+  --surface: #0b1222;
+  --surface-2: #111a2e;
+  --surface-3: #18233a;
+  --border: #1e293b;
+  --border-strong: #334155;
+  --fg: #e2e8f0;
+  --fg-2: #cbd5e1;
+  --muted: #94a3b8;
+  --accent: #3b82f6;
+  --accent-fg: #ffffff;
+  --accent-soft: #172554;
+
+  --critical: #ef4444;
+  --high: #f97316;
+  --normal: #3b82f6;
+  --resolved: #22c55e;
+  --recurring: #a855f7;
+  --warning: #f59e0b;
+
+  --series-1: #338ced;
+  --series-2: #e76624;
+  --series-3: #00a888;
+  --chart-grid: #1c2740;
+}
+
+@theme inline {
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-surface-3: var(--surface-3);
+  --color-border: var(--border);
+  --color-border-strong: var(--border-strong);
+  --color-fg: var(--fg);
+  --color-fg-2: var(--fg-2);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-fg: var(--accent-fg);
+  --color-accent-soft: var(--accent-soft);
+  --color-critical: var(--critical);
+  --color-high: var(--high);
+  --color-normal: var(--normal);
+  --color-resolved: var(--resolved);
+  --color-recurring: var(--recurring);
+  --color-warning: var(--warning);
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --color-series-3: var(--series-3);
+  --color-chart-grid: var(--chart-grid);
+}
+
+@layer base {
+  html,
+  body {
+    background: var(--bg);
+    color: var(--fg);
+  }
+  body {
+    font-family: var(--font-sans);
+    -webkit-font-smoothing: antialiased;
+  }
+  :focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 2px;
+  }
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+@utility scrollbar-thin {
+  scrollbar-width: thin;
+  scrollbar-color: var(--border-strong) transparent;
+}
+
+@utility tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Kritik işaretçiler için nabız halkası */
+@keyframes kg-pulse {
+  0% { transform: scale(1); opacity: 0.55; }
+  100% { transform: scale(2.2); opacity: 0; }
+}
+.kg-pulse::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 9999px;
+  background: var(--critical);
+  animation: kg-pulse 1.6s ease-out infinite;
+  z-index: -1;
+}
+@media (prefers-reduced-motion: reduce) {
+  .kg-pulse::after { animation: none; }
+}
+
+/* Yeni gelen akış öğesi vurgusu */
+@keyframes kg-flash {
+  from { background: color-mix(in oklab, var(--accent) 18%, transparent); }
+  to { background: transparent; }
+}
+.kg-flash { animation: kg-flash 2.4s ease-out; }
+
+@media print {
+  html, body { background: #fff !important; color: #000; }
+  .kg-print-avoid { break-inside: avoid; }
+}
+
+/* ── Leaflet ──────────────────────────────────────────────────── */
+.kg-marker {
+  background: none;
+  border: none;
+}
+.kg-cluster {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 9999px;
+  border: 3px solid rgb(255 255 255 / 0.9);
+  color: #fff;
+  font-weight: 700;
+  line-height: 1;
+}
+.leaflet-container {
+  font-family: var(--font-sans);
+  z-index: 0;
+}
+.leaflet-control-zoom a {
+  background: var(--surface) !important;
+  color: var(--fg) !important;
+  border-color: var(--border) !important;
+}
+.leaflet-control-attribution {
+  background: color-mix(in oklab, var(--surface) 85%, transparent) !important;
+  color: var(--muted) !important;
+  font-size: 10px;
+}
+.leaflet-control-attribution a {
+  color: var(--accent) !important;
+}
+.leaflet-tooltip {
+  background: var(--surface);
+  color: var(--fg);
+  border-color: var(--border);
+  font-size: 12px;
+}

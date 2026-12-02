@@ -1,7 +1,7 @@
-# Geliştirme ortamı: veritabanı + API
-#   docker compose up -d db                 → yalnızca PostGIS
-#   docker compose up --build               → PostGIS + API
-#   docker compose run --rm migrate         → migration'ları uygula
+# KentGöz — tam yığın
+#   docker compose up -d --build            → PostGIS + MQTT + API + web (http://localhost:8080)
+#   docker compose run --rm seed            → Erzurum demo verisi (mevcut veriyi siler)
+#   docker compose run --rm sim-sensors     → konteyner sensörlerini MQTT ile simüle et
 services:
   db:
     image: postgis/postgis:16-3.4
@@ -9,42 +9,62 @@ services:
       POSTGRES_USER: kentgoz
       POSTGRES_PASSWORD: kentgoz
       POSTGRES_DB: kentgoz
-    ports:
-      - "5432:5432"
-    volumes:
-      - pgdata:/var/lib/postgresql/data
+    ports: ["5432:5432"]
+    volumes: [pgdata:/var/lib/postgresql/data]
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U kentgoz -d kentgoz"]
       interval: 5s
       timeout: 3s
       retries: 20
 
-  migrate:
-    build: ./backend
-    command: ["npx", "prisma", "migrate", "deploy"]
-    environment:
-      DATABASE_URL: postgresql://kentgoz:kentgoz@db:5432/kentgoz?schema=public
-    depends_on:
-      db:
-        condition: service_healthy
-    profiles: ["tools"]
+  mqtt:
+    image: eclipse-mosquitto:2
+    ports: ["1883:1883"]
+    volumes:
+      - ./deploy/mosquitto/mosquitto.conf:/mosquitto/config/mosquitto.conf:ro
+      - ./deploy/mosquitto/acl:/mosquitto/config/acl:ro
+      - mqttdata:/mosquitto/data
 
   api:
     build: ./backend
-    environment:
-      NODE_ENV: production
-      DATABASE_URL: postgresql://kentgoz:kentgoz@db:5432/kentgoz?schema=public
-      JWT_SECRET: ${JWT_SECRET:-yerel-gelistirme-icin-en-az-32-karakter-uzunlugunda}
-      CORS_ORIGINS: http://localhost:3001
-      UPLOAD_DIR: /app/storage/uploads
-    ports:
-      - "3000:3000"
-    volumes:
-      - uploads:/app/storage/uploads
+    environment: &api-env
+      APP_ENV: development
+      DATABASE_URL: postgresql://kentgoz:kentgoz@db:5432/kentgoz
+      JWT_SECRET: ${JWT_SECRET:-change-me-change-me-change-me-change-me}
+      CORS_ORIGINS: http://localhost:8080
+      AUTO_VERIFY_EMAIL: "true"
+      MQTT_ENABLED: "true"
+      MQTT_HOST: mqtt
+    volumes: [uploads:/data/uploads]
     depends_on:
-      db:
-        condition: service_healthy
+      db: { condition: service_healthy }
+      mqtt: { condition: service_started }
+    ports: ["8000:8000"]
+
+  web:
+    build:
+      context: ./frontend
+      args: { VITE_DEMO_MODE: "true" }
+    depends_on: [api]
+    ports: ["8080:80"]
+
+  seed:
+    build: ./backend
+    command: ["sh", "-c", "alembic upgrade head && python -m scripts.seed"]
+    environment: *api-env
+    volumes: [uploads:/data/uploads]
+    depends_on:
+      db: { condition: service_healthy }
+    profiles: ["tools"]
+
+  sim-sensors:
+    build: ./backend
+    command: ["python", "-m", "scripts.sim_sensors", "30", "5", "--mqtt"]
+    environment: *api-env
+    depends_on: [api, mqtt]
+    profiles: ["tools"]
 
 volumes:
   pgdata:
+  mqttdata:
   uploads:

@@ -1,5 +1,3 @@
-"use client";
-
 import { Check, Plane, X } from "lucide-react";
 import { useState } from "react";
 import { AuthImage } from "@/components/auth-image";

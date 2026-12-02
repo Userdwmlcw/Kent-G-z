@@ -1,5 +1,3 @@
-"use client";
-
 import { LogIn } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Button } from "@/components/ui/button";

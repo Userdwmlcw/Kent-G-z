@@ -1,4 +1,6 @@
-# KentGöz — Teknik Tasarım Dokümanı (v1.5)
+# KentGöz — Teknik Tasarım Dokümanı (v2.0)
+
+> **v2.0 değişikliği — mimari geçiş:** Backend tamamen **Python 3.13 + FastAPI + SQLAlchemy 2 (async) + GeoAlchemy2 + Pydantic v2 + Alembic** ile yeniden yazıldı; frontend **React 19 + Vite + TypeScript + Tailwind CSS 4 + Leaflet** ile ayrı bir SPA oldu (Google Maps/deck.gl yerine Leaflet + OpenStreetMap/CARTO karoları, `leaflet.markercluster`, `leaflet.heat`). API yolları ve `{success, data | error}` zarfı korundu. Yeni: (1) **donanım katmanı** — cihaz kayıt defteri (`devices`, cihaz başına iptal edilebilir/döndürülebilir anahtar, SHA-256 özet, son görülme, donanım yazılımı), **MQTT köprüsü** (`kentgoz/v1/...` konu ağacı, Mosquitto ACL, sunucudan istasyona görev komutu), sensör/drone ↔ ağ geçidi/istasyon bağlama, `externalId` ile tekrar gönderim ayıklama; (2) **Getis-Ord Gi\*** sıcak nokta istatistiği (H3 1. halka komşuluğu) kör nokta skoruna eklendi; analizler pandas/NumPy/SciPy ile; (3) **döndürülen yenileme anahtarı** (httpOnly, SameSite=Strict çerez, yeniden kullanımda aile iptali); (4) **canlı akış** (Server-Sent Events); (5) periyodik işler (önleyici atık kontrolü, SLA ihlal işaretleme); (6) Docker Compose (PostGIS, Mosquitto, API, Nginx) ve GitHub Actions CI (ruff, mypy strict, pytest, ESLint, build). Bölüm 3 ve 4 tablo/uç adları değişmeden geçerlidir; şemanın tek doğruluk kaynağı `backend/app/models/` ve `backend/alembic/versions/` dosyalarıdır.
 
 > **v1.5 değişikliği:** (1) **Akıllı atık yönetimi**: `waste_containers` + `container_readings`; sensör uçları (`POST /iot/containers/readings`, `X-Device-Key`), en küçük kareler ile dolma hızı ve tahmini dolma zamanı, eşik ya da 3 saat içinde dolma öngörüsüyle otomatik toplama görevi (kanal `IOT_SENSOR`, sistem kullanıcısı), görev kapanınca boşaltma kaydı, yakındaki konteynerlerin aynı tura önerilmesi. Yeni sorun türü **konteyner dışına / yol kenarına atılmış çöp** (`WASTE.LITTERING`): dolu konteyner yanında bildirilirse anında toplama; 60 günlük kirlilik noktaları ve öneriler (`/waste/overview`). (2) **Drone gözetimi**: `drones`, `drone_missions`, `drone_detections`; istasyon uçları (telemetri, görev çekme/kapama, görüntülü tespit), operatör onay kuyruğu, ≥0,92 güvende otomatik onay, kanal `DRONE`. Frontend `/atik` ve `/drone`. Donanım kapsam dışıdır; simülatörler eklendi.
 
@@ -32,20 +34,20 @@ KentGöz; vatandaşların altyapı, atık, karayolu, aydınlatma ve meteorolojik
 ### Teknoloji Yığını ve Gerekçesi
 | Katman | Seçim | Neden |
 |---|---|---|
-| Frontend | **Next.js 16 + React 19 + TypeScript**, Tailwind CSS 4 | Tip güvenliği, App Router, statik prerender; harita bileşenleri `ssr: false` ile yalnızca istemcide |
-| Harita | **Google Maps JavaScript API** (Advanced Markers, MarkerClusterer) + deck.gl `HeatmapLayer` / `GeoJsonLayer` | Kurumların alışık olduğu altlık, Google Haritalar'a doğrudan koordinat/yol tarifi aktarımı; WebGL ile akıcı katmanlar |
-| Grafik | Apache ECharts (veya Recharts) | Zaman serisi, takvim ısı haritası, dağılım grafikleri |
-| Sunucu durumu | TanStack Query, Zustand | Önbellek, yeniden deneme, basit global durum |
-| Backend | **Node.js 22 + TypeScript (strict) + Fastify 5** | Tek dil, yüksek performans, şema tabanlı doğrulama (Zod) |
-| ORM / Migration | **Prisma 7** (`@prisma/adapter-pg`) + Prisma Migrate | Tip güvenli sorgular; PostGIS kolonları için `Unsupported` tip + parametreli ham SQL |
-| Veritabanı | **PostgreSQL 16 + PostGIS 3** + **h3-pg** eklentisi | Mekânsal sorgular, `ST_ClusterDBSCAN`, altıgen grid |
-| Kuyruk / Önbellek | Redis + **BullMQ** (tekrarlayan işler) | SLA kontrolü, hotspot hesaplama, hava durumu çekme, bildirim gönderme |
-| Dosya depolama | S3 uyumlu (**MinIO**) | Fotoğraflar; üretimde AWS S3 / benzeri ile değiştirilebilir |
-| Analitik | PostGIS (`ST_DWithin`, `ST_ClusterDBSCAN`) + **h3-js** + TypeScript istatistik motoru (Getis-Ord Gi*, Spearman, STL) | Saf fonksiyonlar olarak birim testli; bilimsel olarak savunulabilir istatistik |
-| Dış veri | **Open-Meteo API** (anahtarsız), OSM Nominatim (ters geokodlama) | Ücretsiz, akademik projeye uygun |
-| Gerçek zamanlılık | WebSocket (`@fastify/websocket`) / SSE — alan olayları (domain events) üzerinden | Operatör panosunda canlı yeni bildirim |
-| Altyapı | Docker Compose, Nginx, GitHub Actions CI | Tek komutla kurulum, otomatik test |
-| Gözlem | Sentry, yapılandırılmış JSON log, Prometheus `/metrics` | Üretim kalitesi |
+| Frontend | **React 19 + Vite + TypeScript (strict)**, Tailwind CSS 4, React Router 7 | Hızlı derleme, statik SPA (Nginx ile sunulur), tip güvenliği |
+| Harita | **Leaflet** (react-leaflet) + `leaflet.markercluster` + `leaflet.heat`, OSM/CARTO karoları | Açık kaynak, API anahtarı gerektirmez, kendi karo sunucusuna taşınabilir |
+| Grafik | Recharts | Zaman serisi, çubuk, dağılım; tablo görünümüyle erişilebilir |
+| Sunucu durumu | TanStack Query + SSE | Önbellek, yeniden deneme; olaylarda anında yenileme |
+| Backend | **Python 3.13 + FastAPI** (Uvicorn) | Async, OpenAPI belgesi otomatik, veri bilimi ekosistemiyle aynı dil |
+| Doğrulama | **Pydantic v2** | Şema tabanlı doğrulama; HTTP ve MQTT aynı şemaları kullanır |
+| ORM / Migration | **SQLAlchemy 2 (async, asyncpg) + GeoAlchemy2 + Alembic** | Tipli sorgular, PostGIS kolonları ve GiST indeksleri migration'da |
+| Veritabanı | **PostgreSQL 16 + PostGIS 3** | `ST_DWithin`, `ST_Distance`, `ST_Covers`; hesaplanan `geography` kolonları |
+| Analitik | **pandas, NumPy, SciPy, h3, Shapely** | H3 gruplama, Getis-Ord Gi\*, Spearman, en küçük kareler dolma hızı, kestirimci bakım |
+| Donanım | **MQTT (Mosquitto, aiomqtt)** + HTTPS cihaz uçları | LoRaWAN/NB-IoT ağ geçitleri ve drone istasyonları için yerel protokol |
+| Gerçek zamanlılık | Server-Sent Events (`/events/stream`) | Alan olaylarından (commit sonrası) beslenir; proxy dostu |
+| Dosya depolama | Yerel disk (S3/MinIO arayüzü hazır) | Fotoğraflar EXIF'ten arındırılıp WebP olarak saklanır |
+| Altyapı | Docker Compose, Nginx, GitHub Actions | Tek komutla kurulum, otomatik test |
+| Kalite | pytest, ruff, mypy --strict, ESLint | Gerçek PostGIS üzerinde entegrasyon testleri |
 
 ---
 
@@ -129,98 +131,50 @@ KentGöz; vatandaşların altyapı, atık, karayolu, aydınlatma ve meteorolojik
 
 ## 2. Klasör ve Dosya Mimarisi
 
-Monorepo, backend'de **özellik (domain) bazlı modüler** yapı:
-
 ```
-kentgoz/
-├── docker-compose.yml              # postgres+postgis, redis, minio, api, worker, beat, web, nginx
-├── docker-compose.prod.yml
-├── .env.example
-├── Makefile                         # make up / migrate / seed / test / lint
-├── README.md
-├── docs/
-│   ├── TEKNIK_TASARIM.md            # bu doküman
-│   ├── api/                         # OpenAPI dışa aktarımı
-│   └── diagrams/                    # ER, mimari, durum makinesi
-├── .github/workflows/ci.yml         # lint + test + build
-│
+kent-g-z/
+├── docker-compose.yml            # db (PostGIS), mqtt (Mosquitto), api, web (Nginx) + seed/simülatör araçları
+├── deploy/mosquitto/             # aracı yapılandırması ve cihaz ACL'si
+├── .github/workflows/ci.yml      # backend (ruff, mypy, pytest) + frontend (lint, build)
+├── docs/                         # bu doküman, ekran görüntüleri
 ├── backend/
-│   ├── package.json                 # Node 22, ESM, strict TypeScript
-│   ├── prisma.config.ts             # Prisma 7 yapılandırması (migration + seed)
-│   ├── Dockerfile
-│   ├── prisma/
-│   │   ├── schema.prisma            # ⭐ şemanın tek doğruluk kaynağı
-│   │   ├── migrations/              # SQL migration'lar (PostGIS GENERATED kolonları dahil)
-│   │   ├── seed.ts                  # Erzurum pilot verisi + senaryolu sentetik arızalar
-│   │   └── seed-data/erzurum.ts     # mahalleler, tesisler, birimler, ekipler, senaryolar
-│   ├── src/
-│   │   ├── server.ts                # süreç girişi, graceful shutdown
-│   │   ├── app.ts                   # Fastify fabrikası: helmet, cors, rate-limit, multipart, rotalar
-│   │   ├── config/env.ts            # Zod ile doğrulanan ortam değişkenleri
-│   │   ├── generated/prisma/        # `prisma generate` çıktısı (repoya girmez)
-│   │   ├── lib/
-│   │   │   ├── api-response.ts      # { success, data?, error? } zarfı
-│   │   │   ├── errors.ts            # AppError + hata kodları
-│   │   │   ├── geo.ts               # haversine, H3 yardımcıları, bölge kilidi hücreleri
-│   │   │   ├── domain-events.ts     # commit sonrası yayınlanan olaylar
-│   │   │   ├── service-context.ts   # bağımlılık enjeksiyonu (prisma, storage, saat)
-│   │   │   ├── multipart.ts
-│   │   │   └── tracking-code.ts
-│   │   ├── plugins/
-│   │   │   ├── auth.ts              # JWT doğrulama + rol koruması
-│   │   │   └── error-handler.ts     # tüm hataları standart zarfa çevirir
-│   │   └── modules/
-│   │       ├── auth/
-│   │       ├── reports/             # ⭐ createOrMergeReport, tekilleştirme önerisi
-│   │       ├── issues/              # durum makinesi, öncelik puanı, SLA
-│   │       ├── work-orders/         # ⭐ assignAndResolveWorkOrder (ata → başlat → çöz)
-│   │       ├── analytics/           # ⭐ detectBlindSpots + skorlama (saf fonksiyonlar)
-│   │       ├── notifications/       # uygulama içi bildirim, takipçi bulma
-│   │       └── media/               # EXIF temizleme, WebP dönüştürme, depolama sürücüsü
-│   └── tests/
-│       ├── unit/                    # öncelik, geo, durum makinesi, skorlama, görsel işleme
-│       └── integration/             # gerçek PostgreSQL+PostGIS üzerinde servis ve HTTP testleri
-│
-├── frontend/
-│   ├── package.json
-│   ├── vite.config.ts
-│   ├── tailwind.config.ts
-│   └── src/
-│       ├── main.tsx
-│       ├── app/                     # router, providers, layout'lar
-│       ├── lib/                     # api client (axios/fetch), auth, utils
-│       ├── components/
-│       │   ├── ui/                  # shadcn bileşenleri
-│       │   ├── map/                 # BaseMap, PointLayer, HeatLayer, H3Layer, HotspotLayer
-│       │   └── charts/              # TimeSeries, DayHourMatrix, CorrelationScatter
-│       ├── features/
-│       │   ├── auth/
-│       │   ├── report-wizard/       # adım adım bildirim
-│       │   ├── my-reports/
-│       │   ├── public-map/
-│       │   ├── operator-inbox/
-│       │   ├── issue-detail/
-│       │   ├── field-tasks/
-│       │   ├── analytics/           # ⭐ filtre çubuğu + tüm analiz sayfaları
-│       │   │   ├── FilterBar.tsx
-│       │   │   ├── HeatmapPage.tsx
-│       │   │   ├── HotspotPage.tsx
-│       │   │   ├── RecurringPage.tsx
-│       │   │   ├── TrendsPage.tsx
-│       │   │   ├── WeatherPage.tsx
-│       │   │   └── NeighbourhoodPage.tsx
-│       │   ├── dashboard/
-│       │   └── admin/
-│       ├── hooks/
-│       ├── types/                   # OpenAPI'den üretilen tipler
-│       └── i18n/                    # tr (varsayılan), en
-│
-└── infra/
-    ├── nginx/nginx.conf
-    └── postgres/init.sql            # CREATE EXTENSION postgis, h3, h3_postgis, pg_trgm
+│   ├── pyproject.toml · uv.lock · alembic.ini · Dockerfile
+│   ├── alembic/versions/         # PostGIS uyumlu migration'lar
+│   ├── app/
+│   │   ├── main.py · server.py · runtime.py · api.py
+│   │   ├── core/                 # config, db, errors, envelope, security, events, deps, ratelimit, forms
+│   │   ├── models/               # identity, geo, catalog, issues, system, field_ops (31 tablo)
+│   │   ├── geo/                  # haversine, H3, PostGIS ifadeleri
+│   │   ├── storage/              # dosya deposu + görsel işleme
+│   │   ├── integrations/         # mqtt_bridge.py
+│   │   ├── jobs/                 # periyodik görevler
+│   │   └── modules/              # auth, reports, issues, work_orders, dispatch, field, operations,
+│   │                             # cameras, triage, analytics, waste, drones, devices, iot,
+│   │                             # notifications, events (SSE), media — her biri router + service
+│   ├── scripts/                  # seed, seed_data, sim_sensors, sim_drone, device, refresh_field, aerial
+│   └── tests/                    # unit/ + integration/ (gerçek PostGIS)
+└── frontend/
+    ├── package.json · vite.config.ts · nginx.conf · Dockerfile
+    └── src/
+        ├── app.tsx · main.tsx    # yönlendirme (React Router), sağlayıcılar
+        ├── pages/                # rota başına tembel yüklenen sayfalar
+        ├── features/             # citizen, command, field, cameras, waste, drones, report, auth
+        ├── components/           # ui/, map/ (Leaflet), live-events (SSE), auth-gate …
+        └── lib/                  # api (yenileme anahtarı), auth, queries, types, issue-style, geo
 ```
 
-**Katman kuralı (backend):** `routes → service → Prisma`. Rota katmanı yalnızca doğrulama (Zod) ve yetki kontrolü yapar; servisler HTTP bilmez ve `ServiceContext` ile bağımlılık alır (testte saat, depolama ve veritabanı değiştirilebilir). Analitik skorlama saf fonksiyonlardır ve veritabanından bağımsız test edilir.
+İlke: **servis katmanı taşıma katmanından bağımsızdır.** Aynı servis fonksiyonu HTTP ucundan, MQTT köprüsünden, seed betiğinden ve testten çağrılır. Olaylar veritabanı işlemi başarıyla bittikten sonra yayınlanır.
+
+### 2.1 Donanım Entegrasyonu
+
+| Kanal | Kimlik | Kullanım |
+|---|---|---|
+| HTTPS `POST /iot/...` | `X-Device-Key: kgd_<önek>.<gizli>` (cihaz başına, iptal/döndürme) | Sensör okumaları, drone telemetrisi, görev çekme/kapama, görüntülü tespit |
+| MQTT `kentgoz/v1/gateways/{kod}/readings` | Aracı kullanıcı adı = cihaz kodu + ACL | Ağ geçidi okumaları |
+| MQTT `kentgoz/v1/stations/{kod}/drones/{drone}/{telemetry\|detections\|missions/{id}/complete}` | Aynı | İstasyon verisi |
+| MQTT `…/drones/{drone}/mission` (sunucu → cihaz, retained) | Sunucu hesabı | Planlanan görev komutu |
+
+Kurallar: bilinmeyen sensör ve yinelenen okuma ayrı raporlanır; sensör/drone ilk veride ağ geçidine/istasyonuna bağlanır ve başka cihaz onların adına veri gönderemez; gelecekten gelen saat reddedilir; geç gelen okuma güncel durumu ezmez; tespitlerde `externalId` tekrar gönderimi ayıklar.
 
 ---
 
@@ -595,7 +549,7 @@ Ortak sorgu parametreleri: `from`, `to`, `category_ids[]`, `department_ids[]`, `
 **Girdi Doğrulama**
 - Zod şemaları: uzunluk sınırları, enum'lar, koordinat aralığı (`-90..90`, `-180..180`) + kent sınır poligonu kontrolü
 - Serbest metin: sunucuda saklanır, istemcide React'in otomatik kaçışı; HTML kabul edilmez (gerekirse `bleach`)
-- SQL: yalnızca ORM / parametreli sorgu; PostGIS ham SQL'leri yalnızca `Prisma.sql` etiketli şablonlarla (otomatik bind parametresi); sıralama/kolon adları beyaz liste
+- SQL: yalnızca ORM / parametreli sorgu; PostGIS ifadeleri SQLAlchemy ifade API'siyle (otomatik bind parametresi), ham SQL yalnızca sabit metinle; sıralama/kolon adları beyaz liste
 - Dosya: presigned URL ile doğrudan MinIO'ya; MIME türü sihirli baytlarla doğrulanır (yalnızca JPEG/PNG/WEBP/HEIC), maks. 8 MB, sunucuda yeniden kodlama (polyglot dosya engeli), **EXIF temizleme**, rastgele dosya adı, ayrı alan adından sunum
 
 **API ve Altyapı**

@@ -1,5 +1,3 @@
-"use client";
-
 import { BellRing, ClipboardList, List, LocateFixed, LocateOff, LogOut, Map as MapIcon, Navigation, RefreshCw } from "lucide-react";
 import { useMemo, useState } from "react";
 import { AuthGate } from "@/components/auth-gate";

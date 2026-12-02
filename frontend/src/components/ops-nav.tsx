@@ -1,8 +1,6 @@
-"use client";
-
 import { HeartPulse, Map, Plane, Trash2, Video } from "lucide-react";
-import Link from "next/link";
-import { usePathname } from "next/navigation";
+import { Link } from "react-router";
+import { useLocation } from "react-router";
 import { cn } from "./ui/cn";
 
 const LINKS = [
@@ -15,7 +13,7 @@ const LINKS = [
 
 /** Merkez ekranları arasında geçiş */
 export function OpsNav({ className }: { className?: string }) {
-  const pathname = usePathname();
+  const { pathname } = useLocation();
   return (
     <nav aria-label="Merkez ekranları" className={cn("flex rounded-lg bg-surface-3 p-1", className)}>
       {LINKS.map(({ href, label, icon: Icon }) => {
@@ -23,7 +21,7 @@ export function OpsNav({ className }: { className?: string }) {
         return (
           <Link
             key={href}
-            href={href}
+            to={href}
             aria-current={active ? "page" : undefined}
             className={cn(
               "inline-flex items-center gap-1.5 rounded-md px-2.5 py-1.5 text-xs font-semibold transition",

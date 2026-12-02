@@ -1,5 +1,3 @@
-"use client";
-
 import { BarChart3, Table2 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
 import { useTheme } from "@/components/theme-toggle";

@@ -1,8 +1,7 @@
-"use client";
-
 import { LogIn, ShieldAlert } from "lucide-react";
-import Link from "next/link";
-import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { useEffect, useState, type ReactNode } from "react";
+import { refreshSession } from "@/lib/api";
 import { useHydrated, useSession } from "@/lib/auth";
 import { homeForRole } from "@/lib/session";
 import type { UserRole } from "@/lib/types";
@@ -13,8 +12,20 @@ import { Button } from "./ui/button";
 export function AuthGate({ roles, next, children }: { roles: UserRole[]; next: string; children: ReactNode }) {
   const hydrated = useHydrated();
   const { session, logout } = useSession();
+  // Yeni sekmede sessionStorage boştur; httpOnly yenileme çereziyle oturum sessizce geri yüklenir
+  const [restoring, setRestoring] = useState(() => !session);
+  useEffect(() => {
+    if (session) return;
+    let cancelled = false;
+    void refreshSession().finally(() => {
+      if (!cancelled) setRestoring(false);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [session]);
 
-  if (!hydrated) {
+  if (!hydrated || (!session && restoring)) {
     return (
       <div className="flex min-h-dvh items-center justify-center">
         <span className="size-6 animate-spin rounded-full border-2 border-accent border-t-transparent" aria-label="Yükleniyor" />
@@ -39,7 +50,7 @@ export function AuthGate({ roles, next, children }: { roles: UserRole[]; next: s
           <div className="mt-5 flex flex-col gap-2">
             {session ? (
               <>
-                <Link href={homeForRole(session.user.role)}>
+                <Link to={homeForRole(session.user.role)}>
                   <Button className="w-full">Kendi ekranıma git</Button>
                 </Link>
                 <Button variant="secondary" onClick={logout}>
@@ -47,7 +58,7 @@ export function AuthGate({ roles, next, children }: { roles: UserRole[]; next: s
                 </Button>
               </>
             ) : (
-              <Link href={`/giris?next=${encodeURIComponent(next)}`}>
+              <Link to={`/giris?next=${encodeURIComponent(next)}`}>
                 <Button className="w-full">Giriş yap</Button>
               </Link>
             )}

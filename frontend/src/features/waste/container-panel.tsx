@@ -1,5 +1,3 @@
-"use client";
-
 import { AlertTriangle, BatteryLow, Clock, Thermometer, Truck, X } from "lucide-react";
 import { Area, AreaChart, CartesianGrid, ReferenceLine, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { Badge } from "@/components/ui/badge";

@@ -1,5 +1,3 @@
-"use client";
-
 import { CheckCircle2, Layers, RotateCcw, Truck, Video } from "lucide-react";
 import { useState } from "react";
 import type { CommandMapLayers } from "@/components/map/command-map";

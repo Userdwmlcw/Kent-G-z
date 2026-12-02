@@ -1,5 +1,3 @@
-"use client";
-
 import { AlertOctagon, Clock, Search, Snowflake, Sparkles, Users, Video, X } from "lucide-react";
 import { Badge } from "@/components/ui/badge";
 import { memo } from "react";

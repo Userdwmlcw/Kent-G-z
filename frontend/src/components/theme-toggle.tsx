@@ -1,5 +1,3 @@
-"use client";
-
 import { Moon, Sun } from "lucide-react";
 import { useSyncExternalStore } from "react";
 import { cn } from "./ui/cn";
@@ -51,4 +49,3 @@ export function ThemeToggle({ className }: { className?: string }) {
 }
 
 /** <head> içinde boyamadan önce çalışan tema betiği (FOUC önler) */
-export const THEME_SCRIPT = `(function(){try{var t=localStorage.getItem("kentgoz.theme");if(!t){t=window.matchMedia("(prefers-color-scheme: dark)").matches?"dark":"light"}document.documentElement.setAttribute("data-theme",t)}catch(e){}})()`;

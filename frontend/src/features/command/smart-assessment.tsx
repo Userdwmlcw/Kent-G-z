@@ -1,5 +1,3 @@
-"use client";
-
 import { Check, Copy, Merge, Sparkles } from "lucide-react";
 import { useState } from "react";
 import { Badge } from "@/components/ui/badge";

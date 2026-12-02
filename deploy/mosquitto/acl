@@ -1,0 +1,13 @@
+# Sunucu (kentgoz-api): tüm cihaz konularını okur, görev komutlarını yayınlar
+user kentgoz-api
+topic read kentgoz/v1/#
+topic write kentgoz/v1/stations/+/drones/+/mission
+
+# Sensör ağ geçitleri: yalnızca kendi okuma konusu (%u = MQTT kullanıcı adı = cihaz kodu)
+pattern write kentgoz/v1/gateways/%u/readings
+
+# Drone istasyonları: kendi dalına telemetri/tespit yazar, kendi görev komutlarını okur
+pattern write kentgoz/v1/stations/%u/drones/+/telemetry
+pattern write kentgoz/v1/stations/%u/drones/+/detections
+pattern write kentgoz/v1/stations/%u/drones/+/missions/+/complete
+pattern read kentgoz/v1/stations/%u/drones/+/mission

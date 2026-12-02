@@ -1,5 +1,3 @@
-"use client";
-
 import { Building2, CheckCircle2, Circle, MapPin, Search, Users } from "lucide-react";
 import { useState, type FormEvent } from "react";
 import { Badge } from "@/components/ui/badge";

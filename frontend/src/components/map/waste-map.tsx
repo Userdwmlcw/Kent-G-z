@@ -1,10 +1,6 @@
-"use client";
-
-import { AdvancedMarker, Map } from "@vis.gl/react-google-maps";
-import { CITY_CENTER } from "@/lib/geo";
 import { CONTAINER_STATE } from "@/lib/issue-style";
 import type { ContainerSummary, WasteOverview } from "@/lib/types";
-import { DevKeyBadge, GOOGLE_MAP_ID, MapsProvider, useMapColorScheme } from "./google-maps";
+import { BaseMap, HtmlMarker } from "./base-map";
 
 export interface WasteMapProps {
   containers: ContainerSummary[];
@@ -32,24 +28,11 @@ function ContainerPin({ c, selected }: { c: ContainerSummary; selected: boolean 
 }
 
 export function WasteMap({ containers, hotspots, selectedId, onSelect }: WasteMapProps) {
-  const colorScheme = useMapColorScheme();
   return (
-    <MapsProvider>
-      <div className="relative h-full w-full">
-        <Map
-          key={colorScheme}
-          mapId={GOOGLE_MAP_ID}
-          colorScheme={colorScheme}
-          defaultCenter={{ lat: CITY_CENTER.latitude, lng: CITY_CENTER.longitude }}
-          defaultZoom={13}
-          gestureHandling="greedy"
-          clickableIcons={false}
-          disableDefaultUI
-          zoomControl
-          className="h-full w-full"
-        >
+    <div className="relative h-full w-full">
+        <BaseMap>
           {hotspots.map((h) => (
-            <AdvancedMarker key={`h-${h.latitude}-${h.longitude}`} position={{ lat: h.latitude, lng: h.longitude }} zIndex={10} title={`${h.label} · ${h.litterReports} kirlilik bildirimi`}>
+            <HtmlMarker key={`h-${h.latitude}-${h.longitude}`} position={h} anchor="center" zIndex={10} title={`${h.label} · ${h.litterReports} kirlilik bildirimi`}>
               <div
                 className="rounded-full border-2 border-dashed"
                 style={{
@@ -59,20 +42,18 @@ export function WasteMap({ containers, hotspots, selectedId, onSelect }: WasteMa
                   background: h.kind === "NO_CONTAINER" ? "rgba(147,51,234,.14)" : "rgba(234,88,12,.12)",
                 }}
               />
-            </AdvancedMarker>
+            </HtmlMarker>
           ))}
           {containers.map((c) => (
-            <AdvancedMarker
-              key={c.id}
-              position={{ lat: c.latitude, lng: c.longitude }}
+            <HtmlMarker key={c.id} position={{ latitude: c.latitude, longitude: c.longitude }}
               onClick={() => onSelect(c.id)}
               zIndex={c.id === selectedId ? 2000 : c.state === "FULL" ? 300 : 100}
               title={`${c.code} · %${c.fillPercent} · ${CONTAINER_STATE[c.state].label}`}
             >
               <ContainerPin c={c} selected={c.id === selectedId} />
-            </AdvancedMarker>
+            </HtmlMarker>
           ))}
-        </Map>
+        </BaseMap>
         <div className="pointer-events-none absolute left-2 top-2 rounded-lg bg-surface/95 p-2 text-[11px] text-fg-2 shadow">
           {(["FULL", "NEAR_FULL", "OK", "OFFLINE"] as const).map((s) => (
             <p key={s} className="flex items-center gap-1.5">
@@ -86,9 +67,7 @@ export function WasteMap({ containers, hotspots, selectedId, onSelect }: WasteMa
             <span className="size-2.5 rounded-full border border-dashed border-purple-600" /> Konteynersiz kirlilik
           </p>
         </div>
-        <DevKeyBadge className="absolute bottom-2 left-2" />
       </div>
-    </MapsProvider>
   );
 }
 

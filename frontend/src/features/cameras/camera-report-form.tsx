@@ -1,5 +1,3 @@
-"use client";
-
 import { Camera as CameraIcon, MapPin, Send, Truck } from "lucide-react";
 import { useMemo, useState, type RefObject } from "react";
 import type { CameraFeedHandle } from "@/components/camera-feed";

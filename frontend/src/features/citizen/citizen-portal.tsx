@@ -1,7 +1,5 @@
-"use client";
-
 import { FileText, LogOut, Megaphone, Search } from "lucide-react";
-import Link from "next/link";
+import { Link } from "react-router";
 import { useState } from "react";
 import { Brand } from "@/components/brand";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -42,7 +40,7 @@ export function CitizenPortal() {
                 <LogOut className="size-3.5" />
               </button>
             ) : (
-              <Link href="/giris?next=/vatandas" className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-fg">
+              <Link to="/giris?next=/vatandas" className="inline-flex h-9 items-center rounded-lg bg-accent px-3 text-xs font-semibold text-accent-fg">
                 Giriş
               </Link>
             )}

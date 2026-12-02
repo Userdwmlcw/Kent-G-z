@@ -1,5 +1,3 @@
-"use client";
-
 import { ClipboardPlus, Eye, History, MapPinned, X } from "lucide-react";
 import { useRef, useState } from "react";
 import { CameraFeed, type CameraFeedHandle } from "@/components/camera-feed";

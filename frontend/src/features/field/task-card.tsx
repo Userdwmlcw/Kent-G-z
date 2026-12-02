@@ -1,5 +1,3 @@
-"use client";
-
 import { CheckCircle2, ChevronDown, Clock, MapPin, Navigation, Play, Users } from "lucide-react";
 import { AuthImage } from "@/components/auth-image";
 import { CategoryIcon } from "@/components/category-icon";

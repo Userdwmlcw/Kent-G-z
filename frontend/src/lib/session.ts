@@ -1,9 +1,9 @@
 import type { AuthResult, SessionUser, UserRole } from "./types";
 
 /**
- * Oturum, sekme kapanınca silinen sessionStorage'da tutulur.
- * Not: Erişim anahtarı ömrü kısa (backend JWT_ACCESS_TTL). Yenileme anahtarı (httpOnly çerez)
- * güvenlik sıkılaştırma aşamasında eklenecek.
+ * Kısa ömürlü erişim anahtarı sekme kapanınca silinen sessionStorage'da tutulur.
+ * Uzun ömürlü yenileme anahtarı ise JavaScript'in okuyamadığı httpOnly + SameSite=Strict çerezdedir;
+ * erişim anahtarının süresi dolunca `refreshSession` sessizce yenisini alır.
  */
 const KEY = "kentgoz.session";
 const EVENT = "kentgoz:session";

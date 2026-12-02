@@ -1,23 +1,25 @@
 # KentGöz Arayüzü (frontend)
 
-Next.js 16 (App Router) · React 19 · TypeScript (strict) · Tailwind CSS 4 · Google Maps (`@vis.gl/react-google-maps`) · deck.gl · TanStack Query
+React 19 · Vite · TypeScript (strict) · Tailwind CSS 4 · React Router 7 · TanStack Query · **Leaflet** (react-leaflet, leaflet.markercluster, leaflet.heat) · Recharts
+
+FastAPI backend'in REST API'siyle haberleşen, ayrı derlenip statik olarak sunulan tek sayfalık uygulama (SPA).
 
 ## Ekranlar
 
 | Yol | Ekran | Kim |
 |---|---|---|
-| `/vatandas` | **Vatandaş Bildirim Portalı** (mobil öncelikli): haritadan veya GPS ile konum, kategori, fotoğraf, takip kodu sorgulama, bildirimlerim | Herkes (göndermek için hesap) |
-| `/komuta` | **Komuta ve Kontrol Haritası**: canlı akış + filtreler (kış operasyonu, kamera/merkez kaynaklı dahil), kümeli pinler, kör nokta ısı haritası ve altıgenleri, sahadaki ekipler, kent kameraları, "Ekip Ata" paneli | Operatör, birim yöneticisi, analist, yönetici |
-| `/kameralar` | **Kamera İzleme Merkezi**: kent kameraları duvarı, anlık gözlem kaydı (durum değişimi geçmişi), kameradan "Sorun raporla ve ekibe gönder" | Operatör, birim yöneticisi, yönetici (analist yalnızca izler) |
-| `/saha` | **Saha Ekibi Görev Ekranı** (telefon): görevler, Google Haritalar yol tarifi, "Onarım Tamamlandı" fotoğrafı, vardiya durumu ve konum paylaşımı | Saha personeli |
-| `/rapor` | **Kent Sağlığı Raporu** (Recharts): sağlık skoru ve KPI'lar, haftalık eğilim, yağış–arıza ilişkisi, kestirimci bakım listesi, mahalle yoğunluğu, ekip müdahale süreleri ve SLA uyumu, mahalle karnesi; yazdır/PDF | Analist, operatör, birim yöneticisi, yönetici |
+| `/vatandas` | **Vatandaş Bildirim Portalı** (mobil öncelikli): haritadan veya GPS ile konum, kategori, fotoğraf, akıllı ön değerlendirme, takip kodu, bildirimlerim | Herkes (göndermek için hesap) |
+| `/komuta` | **Komuta ve Kontrol Haritası**: canlı akış + filtreler, kümeli pinler, ısı haritası, kör nokta altıgenleri (Gi\*), sahadaki ekipler, kent kameraları, "Ekip Ata" paneli | Operatör, birim yöneticisi, analist, yönetici |
+| `/atik` | **Akıllı Atık Yönetimi**: doluluk haritası, KPI'lar, 72 saatlik grafik, otomatik/önleyici toplama, yol kenarı kirlilik noktaları | Personel |
+| `/drone` | **Drone Gözetim Merkezi**: filo, uçuş rotaları, tespit onay kuyruğu (önerilen ekip seçili), görev planlama | Personel |
+| `/kameralar` | **Kamera İzleme Merkezi**: kamera duvarı, gözlem kaydı, kameradan "Sorun raporla ve ekibe gönder" | Operatör, birim yöneticisi, yönetici (analist izler) |
+| `/saha` | **Saha Ekibi Görev Ekranı** (telefon): görevler, yol tarifi, fotoğraflı kapanış, vardiya ve konum paylaşımı | Saha personeli |
+| `/rapor` | **Kent Sağlığı Raporu**: sağlık skoru, eğilim, yağış–arıza ilişkisi, kestirimci bakım, mahalle karnesi; yazdır/PDF | Analist, operatör, birim yöneticisi, yönetici |
 | `/giris` | Giriş / vatandaş kaydı (demo hesap kısayollarıyla) | — |
-
-Ekran görüntüleri: [`docs/ekran-goruntuleri/`](../docs/ekran-goruntuleri/)
 
 ## Kurulum
 
-Backend'in `http://localhost:3000` adresinde çalıştığını varsayar (bkz. `backend/README.md`).
+Backend'in `http://localhost:8000` adresinde çalıştığını varsayar (bkz. `backend/README.md`).
 
 ```bash
 cp .env.example .env.local
@@ -31,30 +33,32 @@ npm install
 npm run dev
 ```
 
-Arayüz `http://localhost:3001` adresinde açılır. Tarayıcı yalnızca `/api/v1/*` adresini görür; Next.js bu istekleri `API_URL` adresindeki backend'e aktarır (`next.config.ts` → `rewrites`), bu yüzden CORS ayarı gerekmez.
+Arayüz `http://localhost:5173` adresinde açılır. Tarayıcı yalnızca `/api/v1/*` adresini görür; Vite geliştirme sunucusu (üretimde Nginx) bu istekleri backend'e aktarır. Aynı köken sayesinde CORS gerekmez ve yenileme anahtarı çerezi `SameSite=Strict` ile çalışır.
 
 | Komut | Açıklama |
 |---|---|
-| `npm run dev` | Geliştirme sunucusu (port 3001) |
-| `npm run build` / `npm start` | Üretim derlemesi ve çalıştırma |
-| `npm run lint` | ESLint (React 19 kuralları dahil) |
-| `npm run typecheck` | TypeScript kontrolü |
+| `npm run dev` | Geliştirme sunucusu (port 5173, `/api` → `API_URL`) |
+| `npm run build` | Tip kontrolü + üretim derlemesi (`dist/`) |
+| `npm run preview` | Derlenen paketi yerelde sunar |
+| `npm run lint` | ESLint (React 19 hooks kuralları dahil) |
 
-## Google Maps anahtarı
+Üretimde `frontend/Dockerfile` paketi Nginx ile sunar; `nginx.conf` SPA yönlendirmesini, API ve canlı akış (SSE, tamponsuz) vekilini ve güvenlik başlıklarını (CSP dahil) içerir.
 
-Anahtar olmadan harita **"For development purposes only"** filigranıyla çalışır ve açılışta Google'ın bir uyarı penceresi çıkar. Geliştirme ve demo için yeterlidir. Gerçek kullanım için:
+## Harita altlığı
 
-1. Google Cloud Console'da bir proje açın ve **Maps JavaScript API**'yi etkinleştirin.
-2. **Kimlik Bilgileri → API anahtarı** oluşturun. Anahtarı **HTTP yönlendiren** (ör. `https://kentgoz.erzurum.bel.tr/*`) ve yalnızca Maps JavaScript API ile sınırlandırın.
-3. **Map Management → Map ID** oluşturun (JavaScript · Vector). Advanced Marker ve açık/koyu tema bu kimlikle çalışır.
-4. `.env.local` dosyasına yazın:
+Harita **Leaflet** ile çizilir; zemin karoları OpenStreetMap verisinden **CARTO** (açık tema "Voyager", koyu tema "Dark Matter"). API anahtarı gerekmez. CARTO'nun ücretsiz karoları demo ve düşük trafik içindir; canlı kullanımda kendi karo sunucunuzu veya ticari bir sağlayıcıyı tanımlayın:
 
 ```
-NEXT_PUBLIC_GOOGLE_MAPS_API_KEY=...
-NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=...
+VITE_MAP_TILE_URL_LIGHT=https://.../{z}/{x}/{y}.png
+VITE_MAP_TILE_URL_DARK=https://.../{z}/{x}/{y}.png
 ```
 
-`NEXT_PUBLIC_` önekli değişkenler tarayıcıya gönderilir. Bu Google Maps anahtarları için normaldir; güvenliği 2. adımdaki kısıtlamalar sağlar.
+İşaretçiler React bileşeni olarak yazılır ve `divIcon` ile HTML'e çevrilir; harita bileşenleri ayrı paket parçalarına bölünür ve gerektiğinde yüklenir (`src/components/map/lazy.tsx`).
+
+## Oturum ve canlı akış
+
+- Erişim anahtarı (15 dk) `sessionStorage`'da, yenileme anahtarı **httpOnly çerezde** durur. Anahtarın süresi dolunca istemci sessizce `/auth/refresh` çağırır ve isteği tekrarlar; aynı anda gelen 401'ler tek bir yenilemeyi paylaşır. Yeni sekmede oturum çerezden geri yüklenir.
+- `LiveEvents` bileşeni `/api/v1/events/stream` (Server-Sent Events) akışına bağlanır: yeni bildirim, durum değişikliği, konteyner, drone telemetrisi ve tespit olaylarında ilgili sorgular anında yenilenir.
 
 ## Harita sembolojisi
 
@@ -70,7 +74,7 @@ NEXT_PUBLIC_GOOGLE_MAPS_MAP_ID=...
 | Sarı → kırmızı yüzey | Kör nokta ısı haritası (son 30 gün; gecikmiş, tekrarlayan ve yoğun bildirilen işler daha "sıcak") |
 | Renkli altıgen | Kör nokta hücresi (H3 r9 ≈ 0,1 km²; kritik / yüksek / orta) |
 
-Isı haritası Google'ın `visualization.HeatmapLayer`'ı yerine **deck.gl `HeatmapLayer`** ile, Google Maps'in WebGL bağlamında (`GoogleMapsOverlay`, interleaved) çizilir. Google eski katmanı kullanımdan kaldırdığı için önerilen geçiş yolu budur.
+Isı haritası `leaflet.heat` ile, kümeler `leaflet.markercluster` ile, kör nokta altıgenleri Leaflet `GeoJSON` katmanıyla çizilir. Altıgenin üzerine gelindiğinde yoğunluk skoru ve **Getis-Ord Gi\*** z-değeri görünür; kör nokta listesinde istatistiksel olarak anlamlı hücreler "Anlamlı sıcak nokta · %95" rozetiyle işaretlenir.
 
 ## Koordinat aktarımı
 
@@ -78,7 +82,7 @@ Her arıza panelinde ve saha görev kartında:
 
 - Ondalık derece (`39.905800, 41.274500`), tek tıkla kopyalanır
 - Derece-dakika-saniye (`39°54'20.9"N 41°16'28.2"E`), telsiz/telefonla aktarım için
-- **Google Haritalar'da aç** ve **Yol tarifi** bağlantıları. API anahtarı gerektirmez, telefonda Google Maps uygulamasını açar.
+- **Google Haritalar** ve **Yol tarifi** bağlantıları (telefonda navigasyon uygulamasını açar; anahtar gerektirmez)
 
 Backend, ekibe giden atama bildiriminin metnine ve verisine de aynı koordinatları ve yol tarifi bağlantısını ekler.
 
@@ -136,15 +140,8 @@ Backend, ekibe giden atama bildiriminin metnine ve verisine de aynı koordinatla
 ## Durum yönetimi ve dayanıklılık
 
 - Her liste ve harita bileşeninde **yükleniyor iskeleti**, **boş durum** ve **hata + tekrar dene** durumu vardır.
-- Harita bileşenleri `next/dynamic(..., { ssr: false })` ile yalnızca tarayıcıda yüklenir (`src/components/map/lazy.tsx`).
-- Canlı akış 15 saniyede bir yenilenir; yeni gelen kayıtlar vurgulanır ve bildirim kutusu çıkar.
+- Harita bileşenleri `React.lazy` ile ayrı parçalara bölünür, yüklenirken iskelet gösterilir (`src/components/map/lazy.tsx`).
+- Yeni kayıtlar SSE ile anında gelir (bağlantı yoksa 15 saniyelik yoklama devam eder); yeni gelen kayıtlar vurgulanır ve bildirim kutusu çıkar.
 - Bildirim gönderiminde `Idempotency-Key` kullanılır; bağlantı kopup tekrar gönderilse de çift kayıt oluşmaz.
 - Fotoğraflar yüklenmeden önce tarayıcıda küçültülür; sunucu ayrıca EXIF/konum bilgisini siler.
-- Tema: açık/koyu, sistem tercihini izler; seçim `localStorage`'da tutulur ve sayfa boyanmadan önce uygulanır (yanıp sönme olmaz).
-
-## Bilinen sınırlamalar
-
-- Oturum anahtarı `sessionStorage`'da tutulur ve kısa ömürlüdür (backend `JWT_ACCESS_TTL`). Süresi dolunca giriş sayfasına yönlendirilir. httpOnly çerezle yenileme anahtarı güvenlik aşamasında eklenecek.
-- Canlı akış periyodik sorgulamayla çalışır; WebSocket kanalı backend'deki alan olaylarına bağlanacak.
-- Seed'deki ekip konumları 45 dakika, drone telemetrisi 10 dakika sonra bayatlar. Sunum öncesi backend'de `npm run demo:field` çalıştırın.
-- Sensör ve drone donanımı yoktur; veriler `npm run sim:sensors` ve `npm run sim:drone` ile üretilir. Drone görüntüleri sentetiktir ve üzerinde "SİMÜLASYON" yazar.
+- Tema: açık/koyu, sistem tercihini izler; seçim `localStorage`'da tutulur ve sayfa boyanmadan önce uygulanır (yanıp sönme olmaz). Harita karoları da temaya göre değişir.
