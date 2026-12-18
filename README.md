@@ -25,7 +25,8 @@ Pilot kent: **Erzurum** (Yakutiye · Palandöken · Aziziye)
 | Klasör | İçerik |
 |---|---|
 | [`backend/`](backend/) | **Python 3.13 · FastAPI · SQLAlchemy 2 (async) · GeoAlchemy2 · Pydantic v2 · Alembic** — REST API, MQTT köprüsü, analitik, simülatörler, testler |
-| [`frontend/`](frontend/) | **React 19 · Vite · TypeScript · Tailwind CSS 4 · Leaflet** — tek sayfalık uygulama |
+| [`frontend/`](frontend/) | **React 19 · Vite · TypeScript · Tailwind CSS 4 · Leaflet** — tek sayfalık web uygulaması |
+| [`mobile/`](mobile/) | **React Native · Expo SDK 58 · Expo Router** — vatandaş, saha ekibi ve merkez için telefon uygulaması (Expo Go ile QR okutarak açılır) |
 | [`deploy/`](deploy/) | Mosquitto yapılandırması ve cihaz ACL'si |
 | [`docs/TEKNIK_TASARIM.md`](docs/TEKNIK_TASARIM.md) | Teknik tasarım: kapsam, mimari, veritabanı, API, donanım, uç durumlar, güvenlik |
 
@@ -81,6 +82,16 @@ cd backend && uv run python -m scripts.sim_sensors 10 3 --mqtt
 cd backend && uv run python -m scripts.sim_drone DRN-02 dadaskent --mqtt
 ```
 
+## Telefonda çalıştırma (mobil uygulama)
+
+Backend çalışırken:
+
+```bash
+cd mobile && npm install && npx expo start
+```
+
+Telefona **Expo Go** kurup terminaldeki QR kodu okutun; giriş ekranındaki demo hesaplarla girin. Telefon ile bilgisayar aynı Wi-Fi ağında olmalıdır. Adım adım kurulum ve sorun giderme: [`mobile/README.md`](mobile/README.md).
+
 ## Donanımla uyum
 
 - **İki protokol:** HTTPS REST (`X-Device-Key`) ve **MQTT** (QoS 1, cihaz başına konu dalı, ACL). LoRaWAN/NB-IoT ağ geçitleri ve drone yer istasyonları doğrudan bağlanabilir; aynı şemalar ve servisler kullanılır.
@@ -93,7 +104,8 @@ cd backend && uv run python -m scripts.sim_drone DRN-02 dadaskent --mqtt
 
 - Backend: **pytest** (birim + gerçek PostGIS üzerinde entegrasyon), **ruff**, **mypy --strict**.
 - Frontend: ESLint (React 19 hooks), TypeScript strict, Vite üretim derlemesi.
-- GitHub Actions: her push'ta iki iş (`.github/workflows/ci.yml`).
+- Mobil: TypeScript strict, Expo ESLint, Android paket derlemesi (`expo export`).
+- GitHub Actions: her push'ta üç iş (`.github/workflows/ci.yml`).
 
 ## Aşamalar
 

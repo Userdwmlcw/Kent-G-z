@@ -78,6 +78,12 @@ class TokenOut(CamelModel):
     expires_in: int
     user: SessionUser
     email_verification_required: bool | None = None
+    # Yalnızca mobil istemciye (X-Client: mobile) gövdede verilir; tarayıcıda httpOnly çerezdedir
+    refresh_token: str | None = None
+
+
+class RefreshIn(CamelModel):
+    refresh_token: str = Field(min_length=20, max_length=200)
 
 
 class Membership(CamelModel):

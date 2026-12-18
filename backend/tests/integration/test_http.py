@@ -74,3 +74,16 @@ async def test_analytics_endpoints(client, ctx, fx):
     cit = bearer(ctx, fx.citizens[0])
     assert (await client.get("/api/v1/analytics/blind-spots", headers=cit)).status_code == 403
     assert fx.operator.role == UserRole.OPERATOR
+
+
+async def test_mobile_client_gets_refresh_token_in_body(client, fx):
+    r = await client.post("/api/v1/auth/login", json={"email": "saha@test.local", "password": PASSWORD}, headers={"X-Client": "mobile"})
+    data = r.json()["data"]
+    assert data["refreshToken"] and "kg_refresh" not in r.cookies
+    client.cookies.clear()
+    r2 = await client.post("/api/v1/auth/refresh", json={"refreshToken": data["refreshToken"]}, headers={"X-Client": "mobile"})
+    assert r2.status_code == 200 and r2.json()["data"]["refreshToken"] != data["refreshToken"]
+    reuse = await client.post("/api/v1/auth/refresh", json={"refreshToken": data["refreshToken"]}, headers={"X-Client": "mobile"})
+    assert reuse.status_code == 401
+    web = await client.post("/api/v1/auth/login", json={"email": "saha@test.local", "password": PASSWORD})
+    assert web.json()["data"]["refreshToken"] is None and web.cookies.get("kg_refresh")
