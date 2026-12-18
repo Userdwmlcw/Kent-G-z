@@ -50,6 +50,13 @@ jobs:
       - name: Android projesini üret (expo prebuild)
         run: npx expo prebuild --platform android --no-install
 
+      - name: Android SDK bileşenleri (platform 37, build-tools 37, NDK 27.1)
+        run: |
+          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
+          yes | "$SDKM" --licenses > /dev/null || true
+          "$SDKM" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+          ls "$ANDROID_HOME/ndk"
+
       - name: Release APK derle
         working-directory: mobile/android
         env:
