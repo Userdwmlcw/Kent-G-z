@@ -1,7 +1,9 @@
 import { router } from "expo-router";
 import { RefreshControl, View } from "react-native";
 import { logout } from "@/lib/api";
-import { getServer } from "@/lib/config";
+import { getServer, isDemo } from "@/lib/config";
+import { resetDemo } from "@/lib/demo/server";
+import { queryClient } from "@/lib/query-client";
 import { useNotifications } from "@/lib/queries";
 import { useSession } from "@/lib/session";
 import { relativeTime } from "@/lib/style";
@@ -25,9 +27,16 @@ export function AccountScreen() {
       <Card>
         <Muted>E-posta</Muted>
         <T>{session?.user.email}</T>
-        <Muted>Sunucu</Muted>
-        <T>{getServer()}</T>
+        <Muted>Mod</Muted>
+        <T>{isDemo() ? "Çevrimdışı demo (veriler telefonda)" : getServer()}</T>
       </Card>
+      {isDemo() ? (
+        <Button
+          title="↺ Demo verisini başa al"
+          variant="secondary"
+          onPress={() => { resetDemo(); void queryClient.resetQueries(); }}
+        />
+      ) : null}
       <T weight="700">Bildirimler {notes.data?.unreadCount ? `(${notes.data.unreadCount} okunmamış)` : ""}</T>
       {notes.data && notes.data.items.length === 0 ? <Empty title="Bildirim yok" emoji="🔔" /> : null}
       {notes.data?.items.map((n) => (

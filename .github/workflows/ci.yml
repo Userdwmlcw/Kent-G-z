@@ -69,4 +69,5 @@ jobs:
       - run: npm ci
       - run: npx tsc --noEmit
       - run: npx expo lint
+      - run: npm run test:demo
       - run: npx expo export --platform android --output-dir /tmp/expo-export

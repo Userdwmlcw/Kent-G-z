@@ -1,7 +1,6 @@
-import { useState } from "react";
-import { Alert, RefreshControl, Text, View } from "react-native";
-import { Marker } from "react-native-maps";
-import { CityMap } from "@/components/map";
+import { useMemo, useState } from "react";
+import { Alert, RefreshControl, View } from "react-native";
+import { CityMap, containerMarker } from "@/components/map";
 import { Button, Card, ErrorBox, Loading, Muted, Pill, Row, Screen, Segmented, Stat, T, Title } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useContainers, useDispatchContainer, useWasteOverview } from "@/lib/queries";
@@ -19,7 +18,8 @@ export default function Waste() {
   const [selected, setSelected] = useState<string | null>(null);
   const canAct = session?.user.role !== "ANALYST";
   const k = overview.data?.kpis;
-  const list = [...(containers.data ?? [])].sort((a, b) => b.fillPercent - a.fillPercent);
+  const list = useMemo(() => [...(containers.data ?? [])].sort((a, b) => b.fillPercent - a.fillPercent), [containers.data]);
+  const markers = useMemo(() => list.map((x) => containerMarker(x, x.id === selected)), [list, selected]);
   const sel = list.find((x) => x.id === selected);
 
   return (
@@ -34,15 +34,7 @@ export default function Waste() {
       ) : null}
       {overview.error ? <ErrorBox message={errorMessage(overview.error)} /> : null}
       <View style={{ height: 260, borderRadius: 16, overflow: "hidden" }}>
-        <CityMap>
-          {list.map((x) => (
-            <Marker key={x.id} coordinate={x} onPress={() => setSelected(x.id)} tracksViewChanges={false} anchor={{ x: 0.5, y: 0.5 }}>
-              <View style={{ backgroundColor: CONTAINER_COLOR[x.state], borderRadius: 8, paddingHorizontal: 5, paddingVertical: 2, borderWidth: 2, borderColor: "#fff" }}>
-                <Text style={{ color: "#fff", fontWeight: "800", fontSize: 11 }}>%{x.fillPercent}</Text>
-              </View>
-            </Marker>
-          ))}
-        </CityMap>
+        <CityMap markers={markers} onMarkerPress={setSelected} />
       </View>
       {sel ? (
         <Card style={{ borderColor: CONTAINER_COLOR[sel.state], borderWidth: 2 }}>

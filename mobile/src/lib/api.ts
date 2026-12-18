@@ -1,21 +1,15 @@
-import { apiBase } from "./config";
+import { apiBase, isDemo } from "./config";
+import { demoLogin, demoRegister, handle as demoHandle } from "./demo/server";
+import { ApiError } from "./errors";
+import { queryClient } from "./query-client";
 import { clearSession, getSession, saveSession } from "./session";
-import type { AuthResult } from "./types";
+import type { AuthResult, SessionUser } from "./types";
+
+export { ApiError };
 
 type Envelope<T> =
   | { success: true; data: T }
   | { success: false; error: { code: string; message: string; details?: { field: string; issue: string }[] } };
-
-export class ApiError extends Error {
-  constructor(
-    readonly status: number,
-    readonly code: string,
-    message: string,
-  ) {
-    super(message);
-    this.name = "ApiError";
-  }
-}
 
 type AuthWithRefresh = AuthResult & { refreshToken: string | null };
 
@@ -43,6 +37,7 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 
 /** Yenileme anahtarıyla yeni erişim anahtarı alır (eşzamanlı istekler tek yenilemeyi paylaşır) */
 export function refreshSession(): Promise<boolean> {
+  if (isDemo()) return Promise.resolve(!!getSession());
   refreshing ??= (async () => {
     const current = getSession();
     if (!current) return false;
@@ -69,6 +64,7 @@ export function refreshSession(): Promise<boolean> {
 }
 
 export async function authHeaders(): Promise<Record<string, string>> {
+  if (isDemo()) return {};
   let s = getSession();
   if (s && !s.accessToken) {
     await refreshSession();
@@ -85,7 +81,40 @@ interface Options {
   headers?: Record<string, string>;
 }
 
+// ── Çevrimdışı demo ──
+const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+/** RN FormData → düz nesne: metin alanları değer, dosya alanları URI listesi olur */
+function formToObject(form: FormData): Record<string, unknown> {
+  const parts = (form as unknown as { getParts: () => ({ fieldName: string; string?: string; uri?: string })[] }).getParts();
+  const out: Record<string, unknown> = {};
+  for (const p of parts) {
+    if (p.uri !== undefined) {
+      const list = (out[p.fieldName] as string[] | undefined) ?? [];
+      list.push(p.uri);
+      out[p.fieldName] = list;
+    } else out[p.fieldName] = p.string;
+  }
+  return out;
+}
+
+async function demoApi<T>(path: string, options: Options): Promise<T> {
+  // Ağ gecikmesi taklidi: yükleniyor durumları sunumda da görünür
+  await pause(options.method === "POST" || options.body !== undefined || options.form ? 350 : 120);
+  const body = options.form ? formToObject(options.form) : ((options.body as Record<string, unknown> | undefined) ?? {});
+  const method = options.method ?? (options.form || options.body !== undefined ? "POST" : "GET");
+  // Yanıt kopyalanır: React Query önbelleği ile demo durumu birbirini değiştirmesin
+  return JSON.parse(JSON.stringify(demoHandle({ method, path, body, user: getSession()?.user ?? null }))) as T;
+}
+
+async function demoSession(user: SessionUser): Promise<void> {
+  await pause(300);
+  queryClient.clear();
+  await saveSession({ accessToken: "demo", refreshToken: "demo", user });
+}
+
 export async function api<T>(path: string, options: Options = {}, retried = false): Promise<T> {
+  if (isDemo()) return demoApi<T>(path, options);
   const headers: Record<string, string> = { ...CLIENT_HEADERS, ...options.headers, ...(options.anonymous ? {} : await authHeaders()) };
   let body: FormData | string | undefined;
   if (options.form) body = options.form;
@@ -99,12 +128,14 @@ export async function api<T>(path: string, options: Options = {}, retried = fals
 }
 
 export async function login(email: string, password: string): Promise<void> {
+  if (isDemo()) return demoSession(demoLogin(email, password));
   const data = await api<AuthWithRefresh>("/auth/login", { body: { email, password }, anonymous: true });
   if (!data.refreshToken) throw new ApiError(500, "NO_REFRESH", "Sunucu mobil oturum anahtarı vermedi; backend sürümünü güncelleyin.");
   await saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user });
 }
 
 export async function register(input: { fullName: string; email: string; password: string }): Promise<void> {
+  if (isDemo()) return demoSession(demoRegister(input));
   const data = await api<AuthWithRefresh>("/auth/register", { body: { ...input, kvkkConsent: true }, anonymous: true });
   if (!data.refreshToken) throw new ApiError(500, "NO_REFRESH", "Sunucu mobil oturum anahtarı vermedi.");
   await saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user });
@@ -112,7 +143,7 @@ export async function register(input: { fullName: string; email: string; passwor
 
 export async function logout(): Promise<void> {
   const s = getSession();
-  if (s) {
+  if (s && !isDemo()) {
     void send(`${apiBase()}/auth/logout`, {
       method: "POST",
       headers: { ...CLIENT_HEADERS, "Content-Type": "application/json" },
@@ -120,6 +151,8 @@ export async function logout(): Promise<void> {
     }).catch(() => undefined);
   }
   await clearSession();
+  // Bir sonraki kullanıcı öncekinin verisini görmesin
+  queryClient.clear();
 }
 
 export async function ping(): Promise<boolean> {

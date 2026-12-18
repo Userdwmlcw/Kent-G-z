@@ -1,9 +1,7 @@
 import * as Location from "expo-location";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
-import type MapView from "react-native-maps";
-import { Marker } from "react-native-maps";
-import { CityMap } from "@/components/map";
+import { CityMap, pickMarker, type CityMapHandle } from "@/components/map";
 import { appendPhoto, PhotoPicker, type Photo } from "@/components/photos";
 import { Button, Card, ErrorBox, Field, Muted, Pill, Row, Screen, Segmented, T, Title } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
@@ -41,10 +39,8 @@ export default function ReportScreen() {
   const [mobility, setMobility] = useState<MobilityImpact | null>(null);
   const [photos, setPhotos] = useState<Photo[]>([]);
   const [result, setResult] = useState<CreateReportResult | null>(null);
-  const mapRef = useRef<MapView>(null);
-  useEffect(() => {
-    if (point) mapRef.current?.animateToRegion({ latitude: point.latitude, longitude: point.longitude, latitudeDelta: 0.006, longitudeDelta: 0.006 }, 400);
-  }, [point]);
+  const mapRef = useRef<CityMapHandle>(null);
+  const pickMarkers = useMemo(() => (point ? [pickMarker(point.latitude, point.longitude)] : []), [point]);
 
   const visible = useMemo(() => (categories.data ?? []).filter((x) => !HIDDEN.has(x.code)), [categories.data]);
   const groups = useMemo(() => [...new Set(visible.map((x) => x.group))], [visible]);
@@ -62,6 +58,7 @@ export default function ReportScreen() {
       }
       const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
       setPoint({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy ?? undefined });
+      mapRef.current?.flyTo(pos.coords.latitude, pos.coords.longitude, 17);
     } catch (e) {
       Alert.alert("Konum alınamadı", errorMessage(e));
     } finally {
@@ -124,11 +121,11 @@ export default function ReportScreen() {
         <View style={{ height: 220, borderRadius: 12, overflow: "hidden" }}>
           <CityMap
             ref={mapRef}
-            onPress={(e) => setPoint({ ...e.nativeEvent.coordinate })}
-            showsUserLocation
-          >
-            {point ? <Marker coordinate={point} draggable onDragEnd={(e) => setPoint({ ...e.nativeEvent.coordinate })} pinColor="red" /> : null}
-          </CityMap>
+            showUser
+            markers={pickMarkers}
+            onMapPress={(latitude, longitude) => setPoint({ latitude, longitude })}
+            onMarkerDrag={(_id, latitude, longitude) => setPoint({ latitude, longitude })}
+          />
         </View>
         <Button title="📍 Konumumu kullan" variant="secondary" loading={locating} onPress={() => void locate()} />
         <Muted>{point ? `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${point.accuracy ? ` · ±${Math.round(point.accuracy)} m` : " · haritadan seçildi"}` : "Haritaya dokunun veya GPS kullanın. İşareti sürükleyerek düzeltebilirsiniz."}</Muted>

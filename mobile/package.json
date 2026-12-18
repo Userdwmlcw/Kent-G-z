@@ -1,6 +1,6 @@
 {
   "name": "kentgoz-mobile",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",
@@ -14,28 +14,34 @@
     "expo-router": "~58.1.1",
     "expo-secure-store": "~58.0.4",
     "expo-status-bar": "~58.0.6",
+    "expo-system-ui": "~58.0.7",
     "lucide-react-native": "^1.94.0",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
-    "react-native-maps": "1.29.11",
     "react-native-safe-area-context": "~5.11.1",
     "react-native-screens": "~4.31.0",
-    "react-native-svg": "15.16.0"
+    "react-native-svg": "15.16.0",
+    "react-native-webview": "14.0.1"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
     "eslint": "^9.0.0",
     "eslint-config-expo": "~58.0.4",
+    "leaflet": "^1.9.4",
+    "tsx": "^4.19.2",
     "typescript": "~6.0.3"
   },
   "scripts": {
     "start": "expo start",
-    "android": "expo start --android",
-    "ios": "expo start --ios",
+    "android": "expo run:android",
+    "ios": "expo run:ios",
     "typecheck": "tsc --noEmit",
     "lint": "expo lint",
-    "export:android": "expo export --platform android"
+    "export:android": "expo export --platform android",
+    "test:demo": "tsx scripts/demo-flow.test.ts",
+    "embed:leaflet": "node scripts/embed-leaflet.mjs",
+    "build:apk": "expo prebuild --platform android --no-install && cd android && ./gradlew assembleRelease"
   },
   "private": true
 }

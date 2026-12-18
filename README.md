@@ -84,13 +84,15 @@ cd backend && uv run python -m scripts.sim_drone DRN-02 dadaskent --mqtt
 
 ## Telefonda çalıştırma (mobil uygulama)
 
-Backend çalışırken:
+**En kolayı:** [Releases](https://github.com/Userdwmlcw/kent-g-z/releases) sayfasından `KentGoz-*.apk` dosyasını Android telefona indirip kurun. Uygulama **çevrimdışı demo** modunda açılır: sunucu ya da bilgisayar gerekmez, Erzurum pilot verisi ve backend'in iş kuralları (kümeleme, akıllı değerlendirme, ekip önerisi, saha kapatma, atık sensörleri, drone onayı) telefonun içinde çalışır.
+
+Gerçek backend'e bağlanmak ya da Expo Go ile geliştirme yapmak için:
 
 ```bash
 cd mobile && npm install && npx expo start
 ```
 
-Telefona **Expo Go** kurup terminaldeki QR kodu okutun; giriş ekranındaki demo hesaplarla girin. Telefon ile bilgisayar aynı Wi-Fi ağında olmalıdır. Adım adım kurulum ve sorun giderme: [`mobile/README.md`](mobile/README.md).
+Adım adım kurulum, sunum akışı ve sorun giderme: [`mobile/README.md`](mobile/README.md).
 
 ## Donanımla uyum
 
@@ -104,7 +106,7 @@ Telefona **Expo Go** kurup terminaldeki QR kodu okutun; giriş ekranındaki demo
 
 - Backend: **pytest** (birim + gerçek PostGIS üzerinde entegrasyon), **ruff**, **mypy --strict**.
 - Frontend: ESLint (React 19 hooks), TypeScript strict, Vite üretim derlemesi.
-- Mobil: TypeScript strict, Expo ESLint, Android paket derlemesi (`expo export`).
+- Mobil: TypeScript strict, Expo ESLint, çevrimdışı demo sunucusu senaryo testi, Android paket derlemesi (`expo export`).
 - GitHub Actions: her push'ta üç iş (`.github/workflows/ci.yml`).
 
 ## Aşamalar

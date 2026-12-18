@@ -1,6 +1,6 @@
 # KentGöz Mobil (React Native · Expo)
 
-Telefonda çalışan KentGöz uygulaması. Aynı FastAPI backend'ine bağlanır; rolünüze göre ekranlar açılır:
+Telefonda çalışan KentGöz uygulaması. Rolünüze göre ekranlar açılır:
 
 | Rol | Sekmeler |
 |---|---|
@@ -8,58 +8,61 @@ Telefonda çalışan KentGöz uygulaması. Aynı FastAPI backend'ine bağlanır;
 | **Saha ekibi** | **Görevler** (vardiya: Sahadayım/Vardiya dışı, öncelik sırası) · **Harita** · görev ayrıntısı: yol tarifi (telefonun navigasyonu), işe başla, **fotoğraflı onarım kapanışı**, kış müdahaleleri · konum paylaşımı (sahadayken dakikada bir) |
 | **Merkez (operatör, birim yöneticisi, analist)** | **İşler** (canlı akış, acil/atanmamış filtreleri) · **Harita** · iş ayrıntısı: **önerilen ekibe tek dokunuşla atama** · **Atık** (konteyner doluluk haritası, ekip gönder, kirlilik noktaları) · **Drone** (hava görüntülü tespitleri onayla → önerilen ekibe gider) |
 
-Teknoloji: Expo SDK 58, React Native 0.88, Expo Router, TanStack Query, react-native-maps (Android'de Google Maps, iOS'ta Apple Haritalar), expo-location, expo-image-picker, expo-secure-store.
+## İki çalışma modu
 
-Güvenlik: kısa ömürlü erişim anahtarı bellekte, yenileme anahtarı telefonun güvenli deposunda (iOS Keychain / Android Keystore). Süresi dolunca sessizce yenilenir; tekrar kullanılan anahtar sunucuda tüm oturum zincirini iptal eder.
+| Mod | Ne zaman | Gereken |
+|---|---|---|
+| **📱 Çevrimdışı demo** (varsayılan) | Sunum, hızlı deneme | Yalnızca telefon. Harita karoları için internet. |
+| **🖥️ Sunucuya bağlan** | Gerçek backend ile tam sistem | Backend'in çalıştığı bilgisayar ile aynı ağ |
+
+**Çevrimdışı demo**, gerçek backend'in Erzurum pilot verisinden alınmış bir anlık görüntüyle telefonun içinde çalışır (`src/lib/demo/`). İş kuralları backend ile aynıdır:
+
+- **Kümeleme:** aynı kategoride, kategori yarıçapı (ör. 50 m) içindeki ikinci bildirim mevcut kayda eklenir.
+- **Akıllı ön değerlendirme:** backend sözlüğünün birebir kopyası (`lexicon.json`). Aciliyet puanı, sinyaller ve kategori önerisi aynı şekilde hesaplanır.
+- **Ekip önerisi:** skor = yol km + 1,5 × açık iş + (başka işteyse 1) + (sahada değilse 3).
+- **Saha akışı:** atanan iş saha ekibinin listesine düşer. "İşe başla" ve fotoğraflı kapatma sonrasında vatandaşa bildirim gider.
+- **Atık sensörleri:** doluluk zamanla artar (demo 20 kat hızlı). Eşik aşılınca toplama görevi otomatik açılır ve en uygun ekibe atanır.
+- **Drone:** onaylanan tespit iş kaydına dönüşür ve önerilen ekibe gider.
+
+Tarihler açılışta "şimdi"ye kaydırılır. Veriler bellekte tutulur: uygulama yeniden açılınca ya da **Hesap → Demo verisini başa al** ile başlangıç durumuna döner.
+
+Harita, Leaflet ve OpenStreetMap/CARTO altlığıyla çalışır (WebView). Google Maps API anahtarı gerekmez ve iOS ile Android'de aynı görünür.
 
 ---
 
-## Telefonda çalıştırma — adım adım
+## A) Hazır APK ile (en kolay — kurulum yok)
 
-Sunum için en kolay yol **Expo Go**: uygulamayı derlemeye, Android Studio veya Xcode kurmaya gerek yok.
+1. Deponun **Releases** sayfasından `KentGoz-<sürüm>.apk` dosyasını telefona indirin.
+2. Dosyayı açın. Android "bilinmeyen kaynak" uyarısı verirse **Ayarlar → Bu kaynaktan izin ver** deyin.
+3. Uygulama açılınca **Çevrimdışı demo** seçili gelir. Demo hesaplardan birine dokunun (şifre `KentGoz!2026`).
+
+Sunum için önerilen akış:
+
+1. **Vatandaş** ile bir sorun bildirin. Açıklamaya "okul önü, çocuk düştü" gibi bir ifade yazın; akıllı değerlendirme puanı yükselir.
+2. Hesap → Çıkış, ardından **Merkez operatörü** ile girin. Yeni iş listenin başında görünür. İşi açın ve **önerilen ekibe gönderin**.
+3. **Saha ekibi** (`saha6.1`) ile girin: **İşe başla** → not ve fotoğrafla **İşi kapat**.
+4. Tekrar **Vatandaş** ile girin: Hesap sekmesinde "Bildirdiğiniz sorun çözüldü" bildirimi görünür. Takip kodunu sorgulayın.
+
+## B) Geliştirme modunda Expo Go ile
 
 ### 1. Bilgisayara kurulacaklar (bir kez)
 
-1. **Git** — https://git-scm.com (Windows'ta varsayılan seçeneklerle kurun)
+1. **Git** — https://git-scm.com
 2. **Node.js 22 LTS** — https://nodejs.org
-3. **Backend için** şunlardan biri:
-   - **Docker Desktop** (önerilen) — https://www.docker.com/products/docker-desktop
-   - veya Python 3.13 + [uv](https://docs.astral.sh/uv/) + PostgreSQL 16 + PostGIS (ayrıntı: `backend/README.md`)
+3. *(Yalnızca "Sunucuya bağlan" modu için)* **Docker Desktop** — https://www.docker.com/products/docker-desktop
 
 ### 2. Telefona kurulacak
 
 - **Expo Go** — Google Play veya App Store'da "Expo Go" aratıp kurun.
 
-### 3. Projeyi indirin
+### 3. Çalıştırın
 
 ```bash
 git clone https://github.com/Userdwmlcw/kent-g-z.git
 ```
 
 ```bash
-cd kent-g-z
-```
-
-### 4. Backend'i başlatın (Docker ile)
-
-```bash
-docker compose up -d --build
-```
-
-```bash
-docker compose run --rm seed
-```
-
-Docker yerine elle çalıştırıyorsanız backend'i telefonun erişebileceği şekilde başlatın (`--host 0.0.0.0` önemli):
-
-```bash
-cd backend && uv run uvicorn app.server:app --host 0.0.0.0 --port 8000
-```
-
-### 5. Mobil uygulamayı başlatın
-
-```bash
-cd mobile
+cd kent-g-z/mobile
 ```
 
 ```bash
@@ -70,38 +73,55 @@ npm install
 npx expo start
 ```
 
-Terminalde bir **QR kod** çıkar.
+Terminalde çıkan **QR kodu** okutun. Android'de Expo Go → "Scan QR code"; iPhone'da Kamera uygulaması → "Expo Go'da aç".
 
-- **Android:** Expo Go'yu açın → "Scan QR code" → QR'ı okutun.
-- **iPhone:** Kamera uygulamasıyla QR'ı okutun → "Expo Go'da aç".
+### 4. *(İsteğe bağlı)* Gerçek backend ile
 
-### 6. Giriş ekranı
+Proje kökünde:
 
-- **Sunucu** alanı otomatik dolar (bilgisayarınızın adresi, port 8000). "Bağlantıyı dene" → **✓ Bağlandı** görünmeli.
-- **Demo hesaplar** bölümünden rol seçip tek dokunuşla girin (şifre `KentGoz!2026`).
+```bash
+docker compose up -d --build
+```
+
+```bash
+docker compose run --rm seed
+```
+
+Uygulamada **🖥️ Sunucuya bağlan** seçin. Adres otomatik dolar (`http://<bilgisayar-IP>:8000`); **Bağlantıyı dene** → **✓ Bağlandı** görünmeli.
+
+Docker yerine elle çalıştırıyorsanız backend'i `--host 0.0.0.0` ile başlatın:
+
+```bash
+cd backend && uv run uvicorn app.server:app --host 0.0.0.0 --port 8000
+```
 
 ---
 
-## Sorun giderme
+## APK'yı kendiniz derlemek
 
-| Belirti | Çözüm |
-|---|---|
-| QR okutunca uygulama açılmıyor / zaman aşımı | Telefon ile bilgisayar **aynı Wi-Fi** ağında olmalı. Okul/kurum ağı cihazlar arası bağlantıyı engelliyorsa telefondan **hotspot** açıp bilgisayarı ona bağlayın veya `npx expo start --tunnel` kullanın. |
-| "Sunucuya ulaşılamadı" | Sunucu adresini kontrol edin (Windows'ta `ipconfig` → IPv4 adresi, ör. `http://192.168.1.42:8000`). Windows Güvenlik Duvarı ilk açılışta soru sorarsa **Özel ağlar** için izin verin. Bilgisayarın tarayıcısında `http://localhost:8000/health` açılıyor mu bakın. |
-| `--tunnel` kullanıyorum, API'ye bağlanamıyor | Tünel yalnızca uygulama kodunu taşır; API için de telefonun erişebileceği bir adres gerekir (aynı ağ veya internete açık sunucu). |
-| Harita boş görünüyor | Telefonda internet olmalı (harita karoları internetten gelir). |
-| Konum alınamıyor | Telefonda konum servisini açın ve Expo Go'ya konum izni verin; ya da haritaya dokunarak konum seçin. |
-| Saha ekranında görev yok | `saha6.1@kentgoz.test` hesabını kullanın (Çöp Toplama ekibinin açık işleri var). Seed'den sonra ekip konumları eskir; sunum öncesi `cd backend && uv run python -m scripts.refresh_field` (Docker'da: `docker compose run --rm seed python -m scripts.refresh_field`). |
+Gerekenler: JDK 17+ ve Android SDK (platform 37, build-tools 37.0.0, NDK 27.1.12297006). Android Studio kuruluysa bunlar hazırdır.
 
-## Kurulabilir uygulama (APK) — isteğe bağlı
+```bash
+npm run build:apk
+```
 
-Expo Go yerine telefona kalıcı kurulan bir uygulama isterseniz Expo'nun bulut derleme servisi kullanılır (ücretsiz hesap gerekir):
+Çıktı `android/app/build/outputs/apk/release/app-release.apk` dosyasına yazılır. `android/` klasörü `expo prebuild` ile üretilir ve depoya eklenmez.
+
+Bulutta derlemek isterseniz (ücretsiz Expo hesabı gerekir):
 
 ```bash
 npx eas-cli@latest build --platform android --profile preview
 ```
 
-Derleme bitince verilen bağlantıdan APK indirilip telefona kurulur. Bu durumda Android'de Google Maps için bir API anahtarı tanımlanmalıdır (`app.json` → `android.config.googleMaps.apiKey`).
+## Sorun giderme
+
+| Belirti | Çözüm |
+|---|---|
+| Harita gri, işaretler görünüyor | Telefonda internet yok. Harita karoları internetten gelir; uygulamanın geri kalanı çevrimdışı çalışır. |
+| APK kurulmuyor | Ayarlar → Güvenlik → "Bilinmeyen uygulamaları yükle" izni. Eski bir sürüm kuruluysa önce kaldırın. |
+| QR okutunca açılmıyor | Telefon ile bilgisayar **aynı Wi-Fi** ağında olmalı. Olmuyorsa `npx expo start --tunnel` kullanın. |
+| "Sunucuya ulaşılamadı" | Yalnızca sunucu modunda görülür. Adresi kontrol edin (Windows'ta `ipconfig` → IPv4). Güvenlik Duvarı sorarsa **Özel ağlar** için izin verin. Ya da **Çevrimdışı demo** moduna geçin. |
+| Konum alınamıyor | Konum servisini açıp izin verin ya da haritaya dokunarak konum seçin. Kent dışındaysanız saha ekibinin konumu demo için Erzurum'da tutulur. |
 
 ## Geliştirici komutları
 
@@ -110,4 +130,9 @@ Derleme bitince verilen bağlantıdan APK indirilip telefona kurulur. Bu durumda
 | `npx expo start` | Geliştirme sunucusu + QR |
 | `npm run typecheck` | TypeScript (strict) |
 | `npm run lint` | ESLint (Expo yapılandırması) |
-| `npm run export:android` | Android paketini derleyip doğrular |
+| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (30 adım) |
+| `npm run export:android` | JS paketini derleyip doğrular |
+| `npm run build:apk` | Yerel release APK |
+| `npm run embed:leaflet` | Leaflet'i uygulamaya yeniden gömer (sürüm değişince) |
+
+Demo verisini güncellemek için backend çalışırken `backend/scripts/export_mobile_demo.py` çalıştırın. Betik, veriyi `src/lib/demo/fixture.json` dosyasına yeniden yazar.

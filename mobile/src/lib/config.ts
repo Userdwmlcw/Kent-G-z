@@ -2,6 +2,27 @@ import Constants from "expo-constants";
 import * as SecureStore from "expo-secure-store";
 
 const SERVER_KEY = "kentgoz.server";
+const MODE_KEY = "kentgoz.mode";
+
+/**
+ * Çalışma modu.
+ *  - "demo": sunucu gerekmez; API çağrıları cihaz içindeki demo sunucusu tarafından yanıtlanır (varsayılan).
+ *  - "server": bilgisayarda/sunucuda çalışan gerçek KentGöz API'sine bağlanılır.
+ */
+export type Mode = "demo" | "server";
+let mode: Mode | null = null;
+
+export function getMode(): Mode {
+  mode ??= SecureStore.getItem(MODE_KEY) === "server" ? "server" : "demo";
+  return mode;
+}
+
+export async function setMode(next: Mode): Promise<void> {
+  mode = next;
+  await SecureStore.setItemAsync(MODE_KEY, next);
+}
+
+export const isDemo = (): boolean => getMode() === "demo";
 
 /**
  * API sunucusu adresi.
@@ -38,4 +59,4 @@ export async function setServer(value: string): Promise<string> {
 
 export const apiBase = (): string => `${getServer()}/api/v1`;
 /** `/api/v1/media/...` gibi göreli adresi tam adrese çevirir */
-export const absolute = (path: string): string => (path.startsWith("http") ? path : `${getServer()}${path}`);
+export const absolute = (path: string): string => (/^[a-z][a-z0-9+.-]*:/i.test(path) ? path : `${getServer()}${path}`);
