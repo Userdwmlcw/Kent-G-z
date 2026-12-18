@@ -51,11 +51,14 @@ jobs:
         run: npx expo prebuild --platform android --no-install
 
       - name: Android SDK bileşenleri (platform 37, build-tools 37, NDK 27.1)
+        # Çalıştırıcıdaki sdkmanager eski olabilir (android-37'yi tanımaz); güncel araçlar indirilir
         run: |
-          SDKM="$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager"
-          yes | "$SDKM" --licenses > /dev/null || true
-          "$SDKM" --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
-          ls "$ANDROID_HOME/ndk"
+          curl -fsSL -o "$RUNNER_TEMP/clt.zip" https://dl.google.com/android/repository/commandlinetools-linux-17093898_latest.zip
+          unzip -q "$RUNNER_TEMP/clt.zip" -d "$RUNNER_TEMP/clt"
+          SDKM="$RUNNER_TEMP/clt/cmdline-tools/bin/sdkmanager --sdk_root=$ANDROID_HOME"
+          (yes || true) | $SDKM --licenses > /dev/null
+          $SDKM --install "platforms;android-37" "build-tools;37.0.0" "ndk;27.1.12297006" "cmake;3.22.1" > /dev/null
+          ls "$ANDROID_HOME/ndk" "$ANDROID_HOME/platforms"
 
       - name: Release APK derle
         working-directory: mobile/android
