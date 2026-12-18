@@ -1,0 +1,89 @@
+name: Android APK
+
+# Mobil uygulamanın kurulabilir APK'sını derler ve deponun Releases sayfasına koyar.
+# Telefonda: Releases → KentGoz-<sürüm>.apk → indir → kur (uygulama çevrimdışı demo modunda açılır).
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths:
+      - "mobile/**"
+      - ".github/workflows/android-apk.yml"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: android-apk
+  cancel-in-progress: true
+
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    timeout-minutes: 75
+    defaults:
+      run:
+        working-directory: mobile
+    env:
+      EXPO_OFFLINE: "1"
+      CI: "1"
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: mobile/package-lock.json
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 17
+
+      - uses: gradle/actions/setup-gradle@v4
+
+      - run: npm ci
+      - run: npx tsc --noEmit
+      - run: npm run test:demo
+
+      - name: Android projesini üret (expo prebuild)
+        run: npx expo prebuild --platform android --no-install
+
+      - name: Release APK derle
+        working-directory: mobile/android
+        env:
+          NODE_ENV: production
+        run: ./gradlew assembleRelease -PreactNativeArchitectures=arm64-v8a,armeabi-v7a "-Dorg.gradle.jvmargs=-Xmx4g -XX:MaxMetaspaceSize=1g" --no-daemon
+
+      - id: meta
+        run: echo "version=$(node -p "require('./app.json').expo.version")" >> "$GITHUB_OUTPUT"
+
+      - run: cp android/app/build/outputs/apk/release/app-release.apk "KentGoz-${{ steps.meta.outputs.version }}.apk"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: KentGoz-apk
+          path: mobile/KentGoz-*.apk
+
+      - name: GitHub Release'e yükle
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.meta.outputs.version }}
+        run: |
+          TAG="mobil-v${VERSION}"
+          NOTES=$(cat <<'MD'
+          **KentGöz mobil uygulaması (Android).**
+
+          1. `KentGoz-*.apk` dosyasını telefona indirin ve açın (gerekirse "bilinmeyen kaynaklardan yükleme" iznini verin).
+          2. Uygulama **Çevrimdışı demo** modunda açılır; sunucu veya bilgisayar gerekmez.
+          3. Demo hesaplardan birine dokunun (şifre `KentGoz!2026`): Vatandaş, Merkez operatörü, Saha ekibi, Analist.
+
+          Harita karoları için internet bağlantısı gerekir. Gerçek backend'e bağlanmak için giriş ekranında **Sunucuya bağlan** seçin.
+          MD
+          )
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" KentGoz-*.apk --clobber
+          else
+            gh release create "$TAG" KentGoz-*.apk --title "KentGöz Mobil ${VERSION}" --notes "$NOTES" --target "$GITHUB_SHA" --latest
+          fi
