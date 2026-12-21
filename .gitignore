@@ -16,3 +16,6 @@ __pycache__/
 .ruff_cache/
 .device-keys.json
 *.tsbuildinfo
+
+# Teslim paketi (büyük ikili dosyalar; kaynak git'te, APK Releases'ta)
+/teslim/
