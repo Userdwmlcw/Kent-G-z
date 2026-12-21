@@ -1,5 +1,5 @@
 import Constants from "expo-constants";
-import * as SecureStore from "expo-secure-store";
+import { SecureStorage as SecureStore } from "./storage";
 
 const SERVER_KEY = "kentgoz.server";
 const MODE_KEY = "kentgoz.mode";

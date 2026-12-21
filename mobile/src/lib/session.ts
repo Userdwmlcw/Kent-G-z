@@ -1,4 +1,4 @@
-import * as SecureStore from "expo-secure-store";
+import { SecureStorage as SecureStore } from "./storage";
 import { useSyncExternalStore } from "react";
 import type { SessionUser, UserRole } from "./types";
 

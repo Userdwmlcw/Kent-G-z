@@ -56,9 +56,19 @@ export default function ReportScreen() {
         Alert.alert("Konum izni", "Haritaya dokunarak da konum seçebilirsiniz.");
         return;
       }
-      const pos = await Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.High });
-      setPoint({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy ?? undefined });
-      mapRef.current?.flyTo(pos.coords.latitude, pos.coords.longitude, 17);
+      const apply = (pos: Location.LocationObject) => {
+        setPoint({ latitude: pos.coords.latitude, longitude: pos.coords.longitude, accuracy: pos.coords.accuracy ?? undefined });
+        mapRef.current?.flyTo(pos.coords.latitude, pos.coords.longitude, 17);
+      };
+      // Önce telefonun bildiği son konum (anında), sonra taze GPS ölçümü; kapalı alanda GPS takılırsa 12 sn'de vazgeçilir
+      const last = await Location.getLastKnownPositionAsync({ maxAge: 5 * 60_000 }).catch(() => null);
+      if (last) apply(last);
+      const fresh = await Promise.race([
+        Location.getCurrentPositionAsync({ accuracy: Location.Accuracy.Balanced }),
+        new Promise<null>((resolve) => setTimeout(() => resolve(null), 12_000)),
+      ]);
+      if (fresh) apply(fresh);
+      else if (!last) Alert.alert("Konum bulunamadı", "GPS sinyali alınamadı. Haritada sorunun olduğu yere dokunarak konum seçin.");
     } catch (e) {
       Alert.alert("Konum alınamadı", errorMessage(e));
     } finally {
@@ -66,8 +76,15 @@ export default function ReportScreen() {
     }
   };
 
+  const missing = [!point ? "Haritaya dokunarak veya “Konumumu kullan” ile konum seçin." : null, !categoryId ? (group ? "Listeden sorunun alt başlığını seçin (ör. “Su borusu patlağı”)." : "Sorun türünü ve alt başlığını seçin.") : null].filter(
+    (x): x is string => x !== null,
+  );
+
   const submit = () => {
-    if (!point || !categoryId) return;
+    if (!point || !categoryId) {
+      Alert.alert("Eksik bilgi", missing.map((m) => `• ${m}`).join("\n"));
+      return;
+    }
     const form = new FormData();
     form.append("categoryId", categoryId);
     form.append("latitude", String(point.latitude));
@@ -117,7 +134,7 @@ export default function ReportScreen() {
       <Title sub="Konum, kategori ve fotoğrafla birkaç saniyede bildirin">Sorun bildir</Title>
 
       <Card>
-        <T weight="700">1 · Konum</T>
+        <T weight="700" color={point ? c.resolved : undefined}>1 · Konum{point ? " ✓" : ""}</T>
         <View style={{ height: 220, borderRadius: 12, overflow: "hidden" }}>
           <CityMap
             ref={mapRef}
@@ -132,7 +149,7 @@ export default function ReportScreen() {
       </Card>
 
       <Card>
-        <T weight="700">2 · Ne tür bir sorun?</T>
+        <T weight="700" color={categoryId ? c.resolved : undefined}>2 · Ne tür bir sorun?{categoryId ? " ✓" : ""}</T>
         <Row>
           {groups.map((g) => (
             <Pressable key={g} onPress={() => { setGroup(g); setCategoryId(null); }} style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: group === g ? c.accent : c.border, backgroundColor: group === g ? c.accentSoft : c.surface2 }}>
@@ -142,6 +159,7 @@ export default function ReportScreen() {
         </Row>
         {group ? (
           <View style={{ gap: 6 }}>
+            {!categoryId ? <T size={13} weight="600" color={c.high}>↓ Şimdi aşağıdan sorunu seçin</T> : null}
             {visible.filter((x) => x.group === group).map((x) => (
               <Pressable key={x.id} onPress={() => setCategoryId(x.id)} style={{ padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: categoryId === x.id ? c.accent : c.border }}>
                 <T weight={categoryId === x.id ? "700" : "500"}>{x.nameTr}</T>
@@ -194,7 +212,12 @@ export default function ReportScreen() {
       ) : null}
 
       {create.error ? <ErrorBox message={errorMessage(create.error)} /> : null}
-      <Button title="Bildirimi gönder" onPress={submit} loading={create.isPending} disabled={!point || !categoryId} />
+      {missing.length ? (
+        <View style={{ gap: 2 }}>
+          {missing.map((m) => <Muted key={m}>• {m}</Muted>)}
+        </View>
+      ) : null}
+      <Button title="Bildirimi gönder" onPress={submit} loading={create.isPending} variant={missing.length ? "secondary" : "primary"} />
       <Muted>Acil durumlarda (yangın, yaralanmalı kaza) lütfen 112’yi arayın.</Muted>
     </Screen>
   );

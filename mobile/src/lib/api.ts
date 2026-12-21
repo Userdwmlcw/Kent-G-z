@@ -86,7 +86,13 @@ const pause = (ms: number) => new Promise((r) => setTimeout(r, ms));
 
 /** RN FormData → düz nesne: metin alanları değer, dosya alanları URI listesi olur */
 function formToObject(form: FormData): Record<string, unknown> {
-  const parts = (form as unknown as { getParts: () => ({ fieldName: string; string?: string; uri?: string })[] }).getParts();
+  const rn = form as unknown as { getParts?: () => { fieldName: string; string?: string; uri?: string }[] };
+  // React Native: getParts(); tarayıcı (Expo web): standart entries()
+  const parts = rn.getParts
+    ? rn.getParts()
+    : [...(form as unknown as { entries: () => Iterable<[string, unknown]> }).entries()].map(([fieldName, v]) =>
+        typeof v === "string" ? { fieldName, string: v } : { fieldName, uri: (v as { uri?: string }).uri ?? "web-file" },
+      );
   const out: Record<string, unknown> = {};
   for (const p of parts) {
     if (p.uri !== undefined) {
