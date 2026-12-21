@@ -1,6 +1,6 @@
 {
   "name": "kentgoz-mobile",
-  "version": "2.2.1",
+  "version": "2.3.0",
   "main": "expo-router/entry",
   "dependencies": {
     "@tanstack/react-query": "^5.108.8",

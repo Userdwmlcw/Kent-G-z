@@ -151,6 +151,20 @@ interface State {
 
 let state: State | null = null;
 
+/**
+ * Demo başlangıcı. Varsayılan "temiz": geçmiş sorun kayıtları, vatandaş bildirimleri ve bildirim
+ * mesajları yoktur — sunumda yapılan her bildirim sıfırdan izlenir. `samples: true` ile Erzurum seed
+ * verisinin geçmiş kayıtları ve birimlere örnek işler yüklenir (harita ve analiz için).
+ */
+let options = { samples: false };
+
+export function configureDemo(next: { samples: boolean }): void {
+  if (next.samples !== options.samples) state = null;
+  options = { ...next };
+}
+
+export const demoHasSamples = (): boolean => options.samples;
+
 const FIELD_NAMES = ["Hasan Yıldız", "Emre Kaya", "Murat Demir", "Oğuz Arslan", "Serkan Aydın", "Burak Çelik", "Kemal Şahin", "Tolga Özdemir", "Yusuf Kılıç", "Cem Aksoy", "Fatih Erdem", "Ramazan Polat", "İsmail Kurt", "Volkan Taş", "Erkan Bulut"];
 
 /**
@@ -205,15 +219,17 @@ function seedSampleWork(): void {
 function init(): State {
   const fx0 = raw as unknown as Fixture;
   const fx = shiftDates(fx0, Date.now() - Date.parse(fx0.exportedAt));
-  const issues = new Map(Object.values(fx.details).map((d) => [d.id, { ...d, attachments: [] }]));
+  const samples = options.samples;
+  const issues = new Map(samples ? Object.values(fx.details).map((d) => [d.id, { ...d, attachments: [] }]) : []);
+  const notes = (list: AppNotification[]) => (samples ? list : []);
   const u = fx.users;
   const strip = (x: Fixture["users"]["op"]): SessionUser => ({ id: x.id, fullName: x.fullName, email: x.email, role: x.role, department: x.department });
   const accounts = new Map<string, Account>();
   const add = (user: SessionUser, teamId: string | null, reports: MyReport[], notifications: AppNotification[]) =>
     accounts.set(user.email, { user, password: DEMO_PASSWORD, teamId, reports, notifications });
-  add(strip(u.op), null, [], fx.notifications.op);
-  add(strip(u.fa), u.fa.teamMemberships?.[0]?.team.id ?? null, [], fx.notifications.fa);
-  add(strip(u.ci), null, fx.myReports, fx.notifications.ci);
+  add(strip(u.op), null, [], notes(fx.notifications.op));
+  add(strip(u.fa), u.fa.teamMemberships?.[0]?.team.id ?? null, [], notes(fx.notifications.fa));
+  add(strip(u.ci), null, samples ? fx.myReports : [], notes(fx.notifications.ci));
   // Her birimin saha ekibi için bir saha personeli hesabı (backend seed'iyle aynı e-postalar)
   FIELD_ACCOUNTS.forEach((f, k) => {
     if (accounts.has(f.email)) return;
@@ -222,17 +238,23 @@ function init(): State {
     const fullName = FIELD_NAMES[k % FIELD_NAMES.length] ?? "Saha Personeli";
     add({ id: `demo-field-${k}`, fullName, email: f.email, role: "FIELD_AGENT", department: { id: team.department.id, name: team.department.name } }, team.id, [], []);
   });
-  add({ id: "demo-analyst", fullName: "Zeynep Aydın", email: "analist@kentgoz.test", role: "ANALYST", department: null }, null, [], fx.notifications.op.map((n) => ({ ...n, readAt: n.createdAt })));
+  add({ id: "demo-analyst", fullName: "Zeynep Aydın", email: "analist@kentgoz.test", role: "ANALYST", department: null }, null, [], notes(fx.notifications.op).map((n) => ({ ...n, readAt: n.createdAt })));
   const s: State = {
     loadedAt: Date.now(),
     categories: fx.categories,
     issues,
     teams: fx.teams,
-    containers: fx.containers.map((c) => ({ ...c, baseFill: c.fillPercent })),
+    // Temiz başlangıçta açık toplama görevi yoktur; dolu konteynerler eşiğin biraz altından başlar ve
+    // sunum sırasında (hızlandırılmış sensör) dolup otomatik görev açar
+    containers: fx.containers.map((c) => {
+      if (samples) return { ...c, baseFill: c.fillPercent };
+      const fill = c.state === "OFFLINE" ? c.fillPercent : Math.min(c.fillPercent, c.fullThreshold - 4);
+      return { ...c, fillPercent: fill, baseFill: fill, activeIssue: null, state: c.state === "OFFLINE" ? c.state : fill >= c.nearFullThreshold ? "NEAR_FULL" : "OK" };
+    }),
     hotspots: fx.waste.hotspots,
     litter: { reports60d: fx.waste.kpis.litterReports60d, open: fx.waste.kpis.openLitterReports },
     drones: fx.drones,
-    detections: fx.detections.map(({ bbox: _b, modelVersion: _m, ...d }) => d),
+    detections: fx.detections.filter((d) => samples || d.status === "PENDING_REVIEW").map(({ bbox: _b, modelVersion: _m, ...d }) => d),
     accounts,
     emptiedAt: [],
     responseMinutes: [],
@@ -244,7 +266,7 @@ function init(): State {
 function st(): State {
   if (!state) {
     state = init();
-    seedSampleWork();
+    if (options.samples) seedSampleWork();
   }
   return state;
 }

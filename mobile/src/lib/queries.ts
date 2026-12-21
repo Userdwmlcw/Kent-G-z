@@ -87,7 +87,11 @@ export function useStartTask() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (t: { id: string; version: number }) => api<WorkOrderResult>(`/work-orders/${t.id}/start`, { body: { expectedVersion: t.version } }),
-    onSuccess: () => void qc.invalidateQueries({ queryKey: keys.myTasks }),
+    onSuccess: (r) => {
+      // Yeni sürüm hemen yazılır: "İşe başla"nın ardından hemen kapatılırsa eski sürümle 409 alınmaz
+      qc.setQueryData<FieldTask[]>(keys.myTasks, (list) => list?.map((x) => (x.id === r.issue.id ? { ...x, status: r.issue.status, version: r.issue.version } : x)));
+      void qc.invalidateQueries({ queryKey: keys.myTasks });
+    },
   });
 }
 

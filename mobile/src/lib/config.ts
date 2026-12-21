@@ -24,6 +24,14 @@ export async function setMode(next: Mode): Promise<void> {
 
 export const isDemo = (): boolean => getMode() === "demo";
 
+const SAMPLES_KEY = "kentgoz.demoSamples";
+
+/** Çevrimdışı demoda geçmiş örnek kayıtlar yüklensin mi (varsayılan: hayır, temiz başlangıç) */
+export const getDemoSamples = (): boolean => SecureStore.getItem(SAMPLES_KEY) === "1";
+export async function setDemoSamples(on: boolean): Promise<void> {
+  await SecureStore.setItemAsync(SAMPLES_KEY, on ? "1" : "0");
+}
+
 /**
  * API sunucusu adresi.
  *

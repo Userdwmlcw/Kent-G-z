@@ -24,7 +24,7 @@ Telefonda çalışan KentGöz uygulaması. Rolünüze göre ekranlar açılır:
 - **Atık sensörleri:** doluluk zamanla artar (demo 20 kat hızlı). Eşik aşılınca toplama görevi otomatik açılır ve en uygun ekibe atanır.
 - **Drone:** onaylanan tespit iş kaydına dönüşür ve önerilen ekibe gider.
 
-Tarihler açılışta "şimdi"ye kaydırılır. Veriler bellekte tutulur: uygulama yeniden açılınca ya da **Hesap → Demo verisini başa al** ile başlangıç durumuna döner.
+**Temiz başlangıç (varsayılan):** hazır sorun kaydı, vatandaş bildirimi ya da bildirim mesajı yoktur; sunumda her bildirimi siz oluşturursunuz. Ekipler, konteyner sensörleri ve drone tespitleri hazırdır. Dolu konteynerler eşiğin biraz altından başlar ve birkaç dakika içinde dolup otomatik toplama görevi açar. Geçmiş kayıtlarla dolu bir harita/analiz için **Hesap → Geçmiş örnek kayıtları yükle**; tekrar boşaltmak için **Demoyu temiz başlat**. Veriler bellektedir; uygulama yeniden açılınca seçili başlangıç durumuna döner.
 
 Harita, Leaflet ve OpenStreetMap/CARTO altlığıyla çalışır (WebView). Google Maps API anahtarı gerekmez ve iOS ile Android'de aynı görünür.
 
@@ -148,7 +148,7 @@ npx eas-cli@latest build --platform android --profile preview
 | `npx expo start` | Geliştirme sunucusu + QR |
 | `npm run typecheck` | TypeScript (strict) |
 | `npm run lint` | ESLint (Expo yapılandırması) |
-| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (51 adım) |
+| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (62 adım) |
 | `npm run export:android` | JS paketini derleyip doğrular |
 | `npm run build:apk` | Yerel release APK |
 | `npm run embed:leaflet` | Leaflet'i uygulamaya yeniden gömer (sürüm değişince) |

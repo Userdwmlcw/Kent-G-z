@@ -1,5 +1,5 @@
-import { apiBase, isDemo } from "./config";
-import { demoLogin, demoRegister, handle as demoHandle } from "./demo/server";
+import { apiBase, getDemoSamples, isDemo } from "./config";
+import { configureDemo, demoLogin, demoRegister, handle as demoHandle } from "./demo/server";
 import { ApiError } from "./errors";
 import { queryClient } from "./query-client";
 import { clearSession, getSession, saveSession } from "./session";
@@ -104,7 +104,16 @@ function formToObject(form: FormData): Record<string, unknown> {
   return out;
 }
 
+let demoConfigured = false;
+/** Demo seçeneklerini (örnek veri var/yok) ilk kullanımda cihaz ayarından okur */
+function prepareDemo(): void {
+  if (demoConfigured) return;
+  configureDemo({ samples: getDemoSamples() });
+  demoConfigured = true;
+}
+
 async function demoApi<T>(path: string, options: Options): Promise<T> {
+  prepareDemo();
   // Ağ gecikmesi taklidi: yükleniyor durumları sunumda da görünür
   await pause(options.method === "POST" || options.body !== undefined || options.form ? 350 : 120);
   const body = options.form ? formToObject(options.form) : ((options.body as Record<string, unknown> | undefined) ?? {});
@@ -134,14 +143,20 @@ export async function api<T>(path: string, options: Options = {}, retried = fals
 }
 
 export async function login(email: string, password: string): Promise<void> {
-  if (isDemo()) return demoSession(demoLogin(email, password));
+  if (isDemo()) {
+    prepareDemo();
+    return demoSession(demoLogin(email, password));
+  }
   const data = await api<AuthWithRefresh>("/auth/login", { body: { email, password }, anonymous: true });
   if (!data.refreshToken) throw new ApiError(500, "NO_REFRESH", "Sunucu mobil oturum anahtarı vermedi; backend sürümünü güncelleyin.");
   await saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user });
 }
 
 export async function register(input: { fullName: string; email: string; password: string }): Promise<void> {
-  if (isDemo()) return demoSession(demoRegister(input));
+  if (isDemo()) {
+    prepareDemo();
+    return demoSession(demoRegister(input));
+  }
   const data = await api<AuthWithRefresh>("/auth/register", { body: { ...input, kvkkConsent: true }, anonymous: true });
   if (!data.refreshToken) throw new ApiError(500, "NO_REFRESH", "Sunucu mobil oturum anahtarı vermedi.");
   await saveSession({ accessToken: data.accessToken, refreshToken: data.refreshToken, user: data.user });

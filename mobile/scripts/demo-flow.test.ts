@@ -1,5 +1,6 @@
 // Çevrimdışı demo sunucusunun uçtan uca senaryo testi: npm run test:demo
-import { demoLogin, handle } from "../src/lib/demo/server";
+import { configureDemo, demoLogin, handle, resetDemo } from "../src/lib/demo/server";
+configureDemo({ samples: true });
 const as = (email: string) => demoLogin(email, "KentGoz!2026");
 const op = as("operator@kentgoz.test"), fa = as("saha6.1@kentgoz.test"), ci = as("vatandas1@kentgoz.test"), an = as("analist@kentgoz.test");
 const call = (user: any, method: "GET"|"POST", path: string, body: any = {}) => JSON.parse(JSON.stringify(handle({ method, path, body, user }))) as any;
@@ -86,3 +87,29 @@ const leak = cats.find((c: any) => c.code === "INFRA.WATER_LEAK");
 const wr = call(ci, "POST", "/reports", { categoryId: leak.id, latitude: "39.8990", longitude: "41.2600", description: "Su borusu patladı", citizenUrgency: "3" });
 const wsug = call(op, "GET", `/work-orders/${wr.issue.id}/team-suggestions`).suggestions;
 ok(wsug[0].recommended && wsug[0].team.department.name.startsWith("ESKİ"), `vatandaşın su ihbarı → önerilen: ${wsug[0].team.name}`);
+
+// ── Temiz başlangıç (uygulamanın varsayılanı): hazır kayıt yok, akış sıfırdan ──
+configureDemo({ samples: false });
+resetDemo();
+{
+  const op2 = as("operator@kentgoz.test"), ci2 = as("vatandas1@kentgoz.test"), su2 = as("saha5.1@kentgoz.test");
+  ok(call(op2, "GET", "/issues").items.length === 0, "temiz başlangıç: merkezde hazır iş yok");
+  ok(call(ci2, "GET", "/reports/mine").items.length === 0, "temiz başlangıç: vatandaşın hazır bildirimi yok");
+  ok(call(ci2, "GET", "/notifications").items.length === 0 && call(op2, "GET", "/notifications").items.length === 0, "temiz başlangıç: bildirim mesajı yok");
+  ok(FIELD_ACCOUNTS.every((f) => call(as(f.email), "GET", "/work-orders/mine").items.length === 0), "temiz başlangıç: saha ekiplerinin listesi boş");
+  ok(call(op2, "GET", "/waste/containers").items.every((c: any) => !c.activeIssue), "temiz başlangıç: açık toplama görevi yok");
+  const cats2 = call(null, "GET", "/public/categories").items;
+  const leak2 = cats2.find((c: any) => c.code === "INFRA.WATER_LEAK");
+  const r = call(ci2, "POST", "/reports", { categoryId: leak2.id, latitude: "39.9040", longitude: "41.2700", description: "Su borusu patladı, yola su fışkırıyor", citizenUrgency: "3" });
+  ok(call(op2, "GET", "/issues").items.length === 1, `vatandaş bildirdi → merkezde 1 iş (${r.issue.trackingCode})`);
+  const sug2 = call(op2, "GET", `/work-orders/${r.issue.id}/team-suggestions`).suggestions;
+  const v = call(op2, "GET", `/issues/${r.issue.id}`).version;
+  call(op2, "POST", `/work-orders/${r.issue.id}/assign`, { teamId: sug2[0].team.id, expectedVersion: v });
+  const agent2 = as(FIELD_ACCOUNTS.find((f) => f.team === sug2[0].team.name)!.email);
+  const task2 = call(agent2, "GET", "/work-orders/mine").items[0];
+  ok(task2?.id === r.issue.id, `${sug2[0].team.name} listesinde tek iş: ${task2?.trackingCode}`);
+  const st2 = call(agent2, "POST", `/work-orders/${task2.id}/start`, { expectedVersion: task2.version });
+  call(agent2, "POST", `/work-orders/${task2.id}/resolve`, { resolutionNote: "Boru değiştirildi, su verildi.", expectedVersion: st2.issue.version, afterPhotos: ["file:///x.jpg"] });
+  ok(call(ci2, "GET", "/notifications").items.some((n: any) => n.title.includes("çözüldü")), "vatandaşa 'çözüldü' bildirimi geldi");
+  ok(call(null, "GET", `/public/track/${r.issue.trackingCode}`).status === "RESOLVED", "takip kodu: Çözüldü");
+}
