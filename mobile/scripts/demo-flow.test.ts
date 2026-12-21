@@ -62,3 +62,27 @@ ok(conf.status === "CONFIRMED" && conf.issue?.assignedTeam, `drone onayı → ${
 ok(call(op, "POST", `/drones/detections/${dets[1].id}/dismiss`).status === "DISMISSED", "yanlış alarm");
 ok(call(op, "GET", "/drones").items.length === 3, "drone filosu");
 let bad = false; try { demoLogin("operator@kentgoz.test", "yanlis"); } catch (e: any) { bad = e.status === 401; } ok(bad, "yanlış şifre 401");
+
+// ── Birim bazlı saha ekranları: su arızası ESKİ ekibine gider ──
+import { FIELD_ACCOUNTS } from "../src/lib/demo-accounts";
+for (const f of FIELD_ACCOUNTS) {
+  const u = as(f.email);
+  const me = call(u, "GET", "/field/me").teams[0];
+  ok(u.role === "FIELD_AGENT" && me?.name === f.team, `${f.email} → ${me?.name} (${call(u, "GET", "/work-orders/mine").items.length} görev)`);
+}
+const su = as("saha5.1@kentgoz.test");
+const suTasks = call(su, "GET", "/work-orders/mine").items;
+ok(suTasks.length >= 2 && suTasks.every((t: any) => t.category.group === "INFRASTRUCTURE"), `Su Arıza Ekibi görevleri: ${suTasks.map((t: any) => t.category.nameTr).join(", ")}`);
+ok(!call(fa, "GET", "/work-orders/mine").items.some((t: any) => t.category.group === "INFRASTRUCTURE"), "temizlik ekibine su işi düşmüyor");
+const manhole = call(op, "GET", "/issues").items.find((i: any) => i.category.code === "INFRA.MANHOLE" && i.status === "NEW");
+ok(!!manhole, `atanmamış rögar ihbarı merkezde: ${manhole?.trackingCode}`);
+const msug = call(op, "GET", `/work-orders/${manhole.id}/team-suggestions`).suggestions;
+ok(msug.every((s: any) => s.team.department.name.startsWith("ESKİ")), `öneriler yalnızca ESKİ: ${msug.map((s: any) => s.team.name).join(", ")}`);
+const best = msug[0].team;
+call(op, "POST", `/work-orders/${manhole.id}/assign`, { teamId: best.id, expectedVersion: manhole.version });
+const agent = as(FIELD_ACCOUNTS.find((f) => f.team === best.name)!.email);
+ok(call(agent, "GET", "/work-orders/mine").items.some((t: any) => t.id === manhole.id), `rögar işi ${best.name} saha ekranına düştü`);
+const leak = cats.find((c: any) => c.code === "INFRA.WATER_LEAK");
+const wr = call(ci, "POST", "/reports", { categoryId: leak.id, latitude: "39.8990", longitude: "41.2600", description: "Su borusu patladı", citizenUrgency: "3" });
+const wsug = call(op, "GET", `/work-orders/${wr.issue.id}/team-suggestions`).suggestions;
+ok(wsug[0].recommended && wsug[0].team.department.name.startsWith("ESKİ"), `vatandaşın su ihbarı → önerilen: ${wsug[0].team.name}`);

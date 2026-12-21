@@ -41,12 +41,13 @@ import type {
   WasteOverview,
   WorkOrderResult,
 } from "../types";
+import { DEMO_PASSWORD, FIELD_ACCOUNTS } from "../demo-accounts";
 import raw from "./fixture.json";
 import { jaccard, levelOf, stems, triage } from "./triage";
 
 // ── Yardımcılar ───────────────────────────────────────────────────
 
-export const DEMO_PASSWORD = "KentGoz!2026";
+export { DEMO_PASSWORD };
 const ROAD_FACTOR = 1.35;
 const AVG_SPEED_KMH = 25;
 const LOCATION_TTL_MIN = 45;
@@ -150,6 +151,57 @@ interface State {
 
 let state: State | null = null;
 
+const FIELD_NAMES = ["Hasan Yıldız", "Emre Kaya", "Murat Demir", "Oğuz Arslan", "Serkan Aydın", "Burak Çelik", "Kemal Şahin", "Tolga Özdemir", "Yusuf Kılıç", "Cem Aksoy", "Fatih Erdem", "Ramazan Polat", "İsmail Kurt", "Volkan Taş", "Erkan Bulut"];
+
+/**
+ * Anlık görüntüde açık işi olmayan birimler (ör. Su Arıza) için örnek işler: her saha ekranı sunumda dolu
+ * görünür. Biri ("rögar kapağı açık") bilerek atanmamış bırakılır: merkez operatörü ESKİ ekibini önerilen
+ * ekip olarak görür ve atar.
+ */
+const SAMPLE_WORK: { code: string; team: string | null; latitude: number; longitude: number; text: string; hoursAgo: number; start?: boolean }[] = [
+  { code: "INFRA.WATER_LEAK", team: "Su Arıza Ekibi", latitude: 39.8934, longitude: 41.2531, text: "Ana cadde üzerinde su borusu patladı, yola su fışkırıyor", hoursAgo: 2 },
+  { code: "INFRA.WATER_LEAK", team: "Su Arıza Ekibi", latitude: 39.9172, longitude: 41.2571, text: "Kaldırımdan günlerdir su sızıyor, buzlanma başladı", hoursAgo: 19, start: true },
+  { code: "INFRA.STORM_DRAIN", team: "Kanal Açma Ekibi", latitude: 39.9098, longitude: 41.2806, text: "Yağmur suyu ızgarası tıkalı, köşede su birikiyor", hoursAgo: 5 },
+  { code: "INFRA.MANHOLE", team: null, latitude: 39.9016, longitude: 41.2838, text: "Okul önündeki rögar kapağı açık, çocuklar düşebilir", hoursAgo: 1 },
+  { code: "ROAD.POTHOLE", team: "Asfalt Ekibi 1", latitude: 39.9112, longitude: 41.2655, text: "Kavşakta derin çukur, araçlar lastik patlatıyor", hoursAgo: 8 },
+  { code: "ROAD.SIDEWALK", team: "Kaldırım ve Parke Ekibi", latitude: 39.8962, longitude: 41.2875, text: "Parke taşları sökülmüş, yaşlılar yürümekte zorlanıyor", hoursAgo: 26 },
+  { code: "WEATHER.ICE", team: "Tuzlama Ekibi", latitude: 39.8881, longitude: 41.2712, text: "Yokuşta buzlanma var, araçlar kayıyor, tuzlama gerekli", hoursAgo: 3 },
+  { code: "PARK.PLAYGROUND", team: "Ağaç Bakım Ekibi", latitude: 39.9202, longitude: 41.2244, text: "Parktaki salıncak zinciri kopmuş", hoursAgo: 30 },
+];
+
+function seedSampleWork(): void {
+  const s = st();
+  for (const w of SAMPLE_WORK) {
+    const category = s.categories.find((c) => c.code === w.code);
+    if (!category) continue;
+    const { issue, outcome } = createOrMerge({ category, latitude: w.latitude, longitude: w.longitude, description: w.text, channel: "PWA", citizenUrgency: 2, mobility: null, photos: [], by: null });
+    if (outcome !== "CREATED") continue;
+    const t0 = Date.now() - w.hoursAgo * 3_600_000;
+    issue.firstReportedAt = issue.lastReportedAt = issue.updatedAt = iso(t0);
+    const report = issue.reports[0];
+    if (report) report.createdAt = iso(t0);
+    const first = issue.history[0];
+    if (first) first.at = iso(t0);
+    if (issue.slaResolveDue) issue.slaResolveDue = iso(Date.parse(issue.slaResolveDue) - w.hoursAgo * 3_600_000);
+    const team = w.team ? s.teams.find((t) => t.name === w.team) : null;
+    if (!team) continue;
+    issue.assignedTeam = { id: team.id, name: team.name };
+    issue.assignedAt = iso(t0 + 20 * 60_000);
+    history(issue, "ASSIGNED", "OPERATOR", `${team.name} ekibine atandı`);
+    const h = issue.history.at(-1);
+    if (h) h.at = issue.assignedAt;
+    if (w.start) {
+      issue.startedAt = iso(t0 + 90 * 60_000);
+      history(issue, "IN_PROGRESS", "FIELD_AGENT", "Ekip çalışmaya başladı");
+      const h2 = issue.history.at(-1);
+      if (h2) h2.at = issue.startedAt;
+    }
+    for (const a of s.accounts.values())
+      if (a.teamId === team.id)
+        a.notifications.unshift({ id: uid(), type: "WORK_ORDER_ASSIGNED", title: "Yeni iş emri", body: `${issue.trackingCode} · ${issue.title}`, payload: { issueId: issue.id }, readAt: null, createdAt: issue.assignedAt });
+  }
+}
+
 function init(): State {
   const fx0 = raw as unknown as Fixture;
   const fx = shiftDates(fx0, Date.now() - Date.parse(fx0.exportedAt));
@@ -162,6 +214,14 @@ function init(): State {
   add(strip(u.op), null, [], fx.notifications.op);
   add(strip(u.fa), u.fa.teamMemberships?.[0]?.team.id ?? null, [], fx.notifications.fa);
   add(strip(u.ci), null, fx.myReports, fx.notifications.ci);
+  // Her birimin saha ekibi için bir saha personeli hesabı (backend seed'iyle aynı e-postalar)
+  FIELD_ACCOUNTS.forEach((f, k) => {
+    if (accounts.has(f.email)) return;
+    const team = fx.teams.find((t) => t.name === f.team);
+    if (!team) return;
+    const fullName = FIELD_NAMES[k % FIELD_NAMES.length] ?? "Saha Personeli";
+    add({ id: `demo-field-${k}`, fullName, email: f.email, role: "FIELD_AGENT", department: { id: team.department.id, name: team.department.name } }, team.id, [], []);
+  });
   add({ id: "demo-analyst", fullName: "Zeynep Aydın", email: "analist@kentgoz.test", role: "ANALYST", department: null }, null, [], fx.notifications.op.map((n) => ({ ...n, readAt: n.createdAt })));
   const s: State = {
     loadedAt: Date.now(),
@@ -181,7 +241,13 @@ function init(): State {
   return s;
 }
 
-const st = (): State => (state ??= init());
+function st(): State {
+  if (!state) {
+    state = init();
+    seedSampleWork();
+  }
+  return state;
+}
 
 /** Demo verisini başlangıç durumuna döndürür */
 export function resetDemo(): void {

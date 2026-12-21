@@ -3,6 +3,7 @@ import { useState } from "react";
 import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
 import { Button, Card, ErrorBox, Field, Muted, Row, Screen, Segmented, T, Title } from "@/components/ui";
 import { errorMessage, login, ping, register } from "@/lib/api";
+import { DEMO_PASSWORD, FIELD_ACCOUNTS } from "@/lib/demo-accounts";
 import { getMode, getServer, setMode, setServer, type Mode } from "@/lib/config";
 import { getSession, homeForRole } from "@/lib/session";
 import { useTheme } from "@/lib/theme";
@@ -10,10 +11,10 @@ import { useTheme } from "@/lib/theme";
 const DEMO = [
   { email: "vatandas1@kentgoz.test", label: "Vatandaş", emoji: "📣" },
   { email: "operator@kentgoz.test", label: "Merkez operatörü", emoji: "🗺️" },
-  { email: "saha6.1@kentgoz.test", label: "Saha ekibi", emoji: "🦺" },
   { email: "analist@kentgoz.test", label: "Analist", emoji: "📊" },
 ];
-const DEMO_PASSWORD = "KentGoz!2026";
+
+const UNITS = [...new Set(FIELD_ACCOUNTS.map((f) => f.unit))];
 
 export default function Login() {
   const { c } = useTheme();
@@ -104,6 +105,29 @@ export default function Login() {
               </Pressable>
             ))}
           </View>
+        </Card>
+
+        <Card>
+          <T weight="700">🦺 Saha ekipleri</T>
+          <Muted>Her birimin kendi saha ekranı vardır: su arızasını ESKİ, çukuru Fen İşleri, çöpü Temizlik ekibi görür. Birimi seçip girin.</Muted>
+          {UNITS.map((unit) => (
+            <View key={unit} style={{ gap: 6 }}>
+              <T size={12} weight="700" color={c.muted}>{unit.toLocaleUpperCase("tr-TR")}</T>
+              {FIELD_ACCOUNTS.filter((f) => f.unit === unit).map((f) => (
+                <Pressable
+                  key={f.email}
+                  onPress={() => { setForm("login"); void submit(f.email, DEMO_PASSWORD); }}
+                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.surface3 : c.surface2 })}
+                >
+                  <T size={18}>{f.emoji}</T>
+                  <View style={{ flex: 1 }}>
+                    <T weight="600">{f.team}</T>
+                    <Muted>{f.email}</Muted>
+                  </View>
+                </Pressable>
+              ))}
+            </View>
+          ))}
         </Card>
 
         <Card>

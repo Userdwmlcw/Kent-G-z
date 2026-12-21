@@ -5,7 +5,7 @@ Telefonda çalışan KentGöz uygulaması. Rolünüze göre ekranlar açılır:
 | Rol | Sekmeler |
 |---|---|
 | **Vatandaş** | **Bildir** (GPS/harita konumu, kategori, kamera ile fotoğraf, akıllı ön değerlendirme, kış ulaşım etkisi) · **Takip** (takip kodu zaman çizelgesi) · **Bildirimlerim** · Hesap |
-| **Saha ekibi** | **Görevler** (vardiya: Sahadayım/Vardiya dışı, öncelik sırası) · **Harita** · görev ayrıntısı: yol tarifi (telefonun navigasyonu), işe başla, **fotoğraflı onarım kapanışı**, kış müdahaleleri · konum paylaşımı (sahadayken dakikada bir) |
+| **Saha ekibi** (15 ekip, her birimin kendi ekranı) | **Görevler** (vardiya: Sahadayım/Vardiya dışı, öncelik sırası) · **Harita** · görev ayrıntısı: yol tarifi (telefonun navigasyonu), işe başla, **fotoğraflı onarım kapanışı**, kış müdahaleleri · konum paylaşımı (sahadayken dakikada bir) |
 | **Merkez (operatör, birim yöneticisi, analist)** | **İşler** (canlı akış, acil/atanmamış filtreleri) · **Harita** · iş ayrıntısı: **önerilen ekibe tek dokunuşla atama** · **Atık** (konteyner doluluk haritası, ekip gönder, kirlilik noktaları) · **Drone** (hava görüntülü tespitleri onayla → önerilen ekibe gider) |
 
 ## İki çalışma modu
@@ -40,8 +40,25 @@ Sunum için önerilen akış:
 
 1. **Vatandaş** ile bir sorun bildirin. Açıklamaya "okul önü, çocuk düştü" gibi bir ifade yazın; akıllı değerlendirme puanı yükselir.
 2. Hesap → Çıkış, ardından **Merkez operatörü** ile girin. Yeni iş listenin başında görünür. İşi açın ve **önerilen ekibe gönderin**.
-3. **Saha ekibi** (`saha6.1`) ile girin: **İşe başla** → not ve fotoğrafla **İşi kapat**.
+3. İşin birimine ait saha ekibiyle girin (giriş ekranında **Saha ekipleri** listesi birimlere göre gruplu): su arızası için **💧 Su Arıza Ekibi**, çukur için **🚧 Asfalt Ekibi**, çöp için **🗑️ Çöp Toplama**. İş o ekibin listesindedir: **İşe başla** → not ve fotoğrafla **İşi kapat**.
 4. Tekrar **Vatandaş** ile girin: Hesap sekmesinde "Bildirdiğiniz sorun çözüldü" bildirimi görünür. Takip kodunu sorgulayın.
+
+### Saha ekibi hesapları
+
+Her iş, kategorisinin sorumlu birimine gider ve yalnızca o birimin saha ekiplerinin ekranında görünür. Şifre hepsinde `KentGoz!2026`.
+
+| Birim | Ekip · hesap |
+|---|---|
+| ESKİ · Su ve Kanalizasyon | Su Arıza `saha5.1` · Kanal Açma `saha4.1` |
+| Temizlik İşleri | Çöp Toplama Merkez `saha6.1` · Palandöken `saha7.1` · Moloz ve Konteyner `saha8.1` |
+| Fen İşleri · Yol | Asfalt 1 `saha1.1` · Asfalt 2 `saha2.1` · Kaldırım ve Parke `saha3.1` |
+| Elektrik ve Aydınlatma | Aydınlatma Bakım `saha9.1` |
+| Ulaşım | Sinyalizasyon `saha10.1` |
+| Park ve Bahçeler | Ağaç Bakım `saha11.1` |
+| Karla Mücadele ve Afet | Karla Mücadele 1 `saha12.1` · Karla Mücadele 2 `saha13.1` · Tuzlama `saha14.1` |
+| İtfaiye | Çatı ve Saçak `saha15.1` |
+
+Hesap adlarının tamamı `@kentgoz.test` ile biter (ör. `saha5.1@kentgoz.test`). Aynı hesaplar gerçek backend'de de vardır.
 
 ## B) Geliştirme modunda Expo Go ile
 
@@ -121,6 +138,7 @@ npx eas-cli@latest build --platform android --profile preview
 | APK kurulmuyor | Ayarlar → Güvenlik → "Bilinmeyen uygulamaları yükle" izni. Eski bir sürüm kuruluysa önce kaldırın. |
 | QR okutunca açılmıyor | Telefon ile bilgisayar **aynı Wi-Fi** ağında olmalı. Olmuyorsa `npx expo start --tunnel` kullanın. |
 | "Sunucuya ulaşılamadı" | Yalnızca sunucu modunda görülür. Adresi kontrol edin (Windows'ta `ipconfig` → IPv4). Güvenlik Duvarı sorarsa **Özel ağlar** için izin verin. Ya da **Çevrimdışı demo** moduna geçin. |
+| Saha ekranında görev yok | İş başka birime atanmış olabilir: işin birimine ait ekiple girin (ör. su arızası → `saha5.1`). Merkez operatörü işi önerilen ekibe atayınca o ekibin listesine düşer. |
 | Konum alınamıyor | Konum servisini açıp izin verin ya da haritaya dokunarak konum seçin. Kent dışındaysanız saha ekibinin konumu demo için Erzurum'da tutulur. |
 
 ## Geliştirici komutları
@@ -130,7 +148,7 @@ npx eas-cli@latest build --platform android --profile preview
 | `npx expo start` | Geliştirme sunucusu + QR |
 | `npm run typecheck` | TypeScript (strict) |
 | `npm run lint` | ESLint (Expo yapılandırması) |
-| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (30 adım) |
+| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (52 adım) |
 | `npm run export:android` | JS paketini derleyip doğrular |
 | `npm run build:apk` | Yerel release APK |
 | `npm run embed:leaflet` | Leaflet'i uygulamaya yeniden gömer (sürüm değişince) |
