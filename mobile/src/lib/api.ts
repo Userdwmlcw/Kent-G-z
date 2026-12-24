@@ -1,7 +1,8 @@
 import { apiBase, getDemoSamples, isDemo } from "./config";
-import { configureDemo, demoLogin, demoRegister, handle as demoHandle } from "./demo/server";
+import { configureDemo, demoLogin, demoRegister, handle as demoHandle, setAccountPersistence, type StoredAccount } from "./demo/server";
 import { ApiError } from "./errors";
 import { queryClient } from "./query-client";
+import { SecureStorage } from "./storage";
 import { clearSession, getSession, saveSession } from "./session";
 import type { AuthResult, SessionUser } from "./types";
 
@@ -106,8 +107,32 @@ function formToObject(form: FormData): Record<string, unknown> {
 
 let demoConfigured = false;
 /** Demo seçeneklerini (örnek veri var/yok) ilk kullanımda cihaz ayarından okur */
+// Kayıtlı demo hesapları güvenli depoda: her hesap ayrı anahtarda (iOS'ta tek değerin 2 KB sınırı aşılmasın diye)
+const ACCOUNT_COUNT_KEY = "kentgoz.demoAccounts.count";
+const accountKey = (i: number) => `kentgoz.demoAccount.${i}`;
+const demoAccountStore = {
+  load(): StoredAccount[] {
+    const n = Number(SecureStorage.getItem(ACCOUNT_COUNT_KEY) ?? 0);
+    const out: StoredAccount[] = [];
+    for (let i = 0; i < n; i++) {
+      try {
+        const raw = SecureStorage.getItem(accountKey(i));
+        if (raw) out.push(JSON.parse(raw) as StoredAccount);
+      } catch {
+        // bozuk kayıt atlanır
+      }
+    }
+    return out;
+  },
+  save(accounts: StoredAccount[]): void {
+    accounts.forEach((a, i) => void SecureStorage.setItemAsync(accountKey(i), JSON.stringify(a)));
+    void SecureStorage.setItemAsync(ACCOUNT_COUNT_KEY, String(accounts.length));
+  },
+};
+
 function prepareDemo(): void {
   if (demoConfigured) return;
+  setAccountPersistence(demoAccountStore);
   configureDemo({ samples: getDemoSamples() });
   demoConfigured = true;
 }

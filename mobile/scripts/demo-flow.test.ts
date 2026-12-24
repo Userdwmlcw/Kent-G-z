@@ -1,5 +1,5 @@
 // Çevrimdışı demo sunucusunun uçtan uca senaryo testi: npm run test:demo
-import { configureDemo, demoLogin, handle, resetDemo } from "../src/lib/demo/server";
+import { configureDemo, demoLogin, demoRegister, handle, resetDemo, setAccountPersistence, type StoredAccount } from "../src/lib/demo/server";
 configureDemo({ samples: true });
 const as = (email: string) => demoLogin(email, "KentGoz!2026");
 const op = as("operator@kentgoz.test"), fa = as("saha6.1@kentgoz.test"), ci = as("vatandas1@kentgoz.test"), an = as("analist@kentgoz.test");
@@ -112,4 +112,25 @@ resetDemo();
   call(agent2, "POST", `/work-orders/${task2.id}/resolve`, { resolutionNote: "Boru değiştirildi, su verildi.", expectedVersion: st2.issue.version, afterPhotos: ["file:///x.jpg"] });
   ok(call(ci2, "GET", "/notifications").items.some((n: any) => n.title.includes("çözüldü")), "vatandaşa 'çözüldü' bildirimi geldi");
   ok(call(null, "GET", `/public/track/${r.issue.trackingCode}`).status === "RESOLVED", "takip kodu: Çözüldü");
+}
+
+// ── Kayıt → çıkış → uygulama yeniden açılır → aynı hesapla giriş ──
+{
+  let disk: string = "[]"; // telefonun güvenli deposu yerine
+  const store = { load: () => JSON.parse(disk) as StoredAccount[], save: (l: StoredAccount[]) => { disk = JSON.stringify(l); } };
+  setAccountPersistence(store);
+  const email = "Yeni.Kullanici@Ornek.com", pass = "Sifre12345a";
+  const u = demoRegister({ fullName: "Yeni Kullanıcı", email, password: pass });
+  ok(u.role === "CITIZEN", "kayıt oldu");
+  ok(!disk.includes(pass) && disk.includes("passwordHash"), "depoda şifre düz metin değil (yalnızca özet)");
+  setAccountPersistence(store); // uygulama kapatılıp açıldı: bellek sıfır, depo duruyor
+  ok(demoLogin(email, pass).email === email.toLowerCase(), "yeniden açılıştan sonra aynı hesapla giriş");
+  ok(demoLogin("  yeni.kullanici@ornek.com ", pass).id === u.id, "e-posta büyük/küçük harf ve boşluktan etkilenmiyor");
+  let wrong = false; try { demoLogin(email, "Sifre12345b"); } catch (e: any) { wrong = e.status === 401; } ok(wrong, "yanlış şifre reddedildi");
+  let dup = false; try { demoRegister({ fullName: "Başka Biri", email, password: pass }); } catch (e: any) { dup = e.status === 409; } ok(dup, "aynı e-postayla ikinci kayıt engellendi (yeniden açılıştan sonra da)");
+  resetDemo();
+  ok(demoLogin(email, pass).id === u.id, "“Demoyu temiz başlat” sonrası hesap duruyor");
+  const r = call(demoLogin(email, pass), "POST", "/reports", { categoryId: cats.find((c: any) => c.code === "ROAD.POTHOLE").id, latitude: "39.91", longitude: "41.26", citizenUrgency: "2" });
+  ok(call(demoLogin(email, pass), "GET", "/reports/mine").items[0]?.issue.trackingCode === r.issue.trackingCode, "yeni hesapla bildirim yapılabiliyor");
+  setAccountPersistence(null);
 }

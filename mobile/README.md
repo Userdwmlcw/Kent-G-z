@@ -148,7 +148,7 @@ npx eas-cli@latest build --platform android --profile preview
 | `npx expo start` | Geliştirme sunucusu + QR |
 | `npm run typecheck` | TypeScript (strict) |
 | `npm run lint` | ESLint (Expo yapılandırması) |
-| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (62 adım) |
+| `npm run test:demo` | Çevrimdışı demo sunucusunun uçtan uca senaryo testi (68 adım) |
 | `npm run export:android` | JS paketini derleyip doğrular |
 | `npm run build:apk` | Yerel release APK |
 | `npm run embed:leaflet` | Leaflet'i uygulamaya yeniden gömer (sürüm değişince) |

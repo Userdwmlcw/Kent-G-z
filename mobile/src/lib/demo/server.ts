@@ -43,6 +43,7 @@ import type {
 } from "../types";
 import { DEMO_PASSWORD, FIELD_ACCOUNTS } from "../demo-accounts";
 import raw from "./fixture.json";
+import { hashPassword } from "./hash";
 import { jaccard, levelOf, stems, triage } from "./triage";
 
 // ── Yardımcılar ───────────────────────────────────────────────────
@@ -127,7 +128,11 @@ interface Fixture {
 
 interface Account {
   user: SessionUser;
+  /** Hazır demo hesaplarında düz şifre; kayıt olan kullanıcılarda boş (özet kullanılır) */
   password: string;
+  /** Kayıt olan kullanıcı: tuzlanmış SHA-256 özeti */
+  passwordHash?: string;
+  salt?: string;
   teamId: string | null;
   reports: MyReport[];
   notifications: AppNotification[];
@@ -150,6 +155,35 @@ interface State {
 }
 
 let state: State | null = null;
+
+/** Kayıt olan kullanıcının cihazda kalıcı saklanan kaydı (şifre yalnızca tuzlanmış özet olarak) */
+export interface StoredAccount {
+  user: SessionUser;
+  passwordHash: string;
+  salt: string;
+}
+
+/**
+ * Kayıtlı hesapların kalıcı deposu. Uygulama tarafı (api.ts) cihazın güvenli deposunu bağlar; testlerde
+ * bellekte bir depo kullanılabilir. Bağlanmazsa hesaplar yalnızca uygulama açıkken yaşar.
+ */
+export interface AccountPersistence {
+  load: () => StoredAccount[];
+  save: (accounts: StoredAccount[]) => void;
+}
+let persistence: AccountPersistence | null = null;
+
+export function setAccountPersistence(p: AccountPersistence | null): void {
+  persistence = p;
+  state = null;
+}
+
+function persistAccounts(): void {
+  if (!persistence || !state) return;
+  const list: StoredAccount[] = [];
+  for (const a of state.accounts.values()) if (a.passwordHash && a.salt) list.push({ user: a.user, passwordHash: a.passwordHash, salt: a.salt });
+  persistence.save(list);
+}
 
 /**
  * Demo başlangıcı. Varsayılan "temiz": geçmiş sorun kayıtları, vatandaş bildirimleri ve bildirim
@@ -238,6 +272,17 @@ function init(): State {
     const fullName = FIELD_NAMES[k % FIELD_NAMES.length] ?? "Saha Personeli";
     add({ id: `demo-field-${k}`, fullName, email: f.email, role: "FIELD_AGENT", department: { id: team.department.id, name: team.department.name } }, team.id, [], []);
   });
+  // Daha önce kayıt olmuş kullanıcılar (uygulama kapatılıp açılsa ya da demo sıfırlansa da kalır)
+  let stored: StoredAccount[] = [];
+  try {
+    stored = persistence?.load() ?? [];
+  } catch {
+    stored = [];
+  }
+  for (const r of stored) {
+    if (!r?.user?.email || accounts.has(r.user.email)) continue;
+    accounts.set(r.user.email, { user: r.user, password: "", passwordHash: r.passwordHash, salt: r.salt, teamId: null, reports: [], notifications: [] });
+  }
   add({ id: "demo-analyst", fullName: "Zeynep Aydın", email: "analist@kentgoz.test", role: "ANALYST", department: null }, null, [], notes(fx.notifications.op).map((n) => ({ ...n, readAt: n.createdAt })));
   const s: State = {
     loadedAt: Date.now(),
@@ -280,7 +325,8 @@ export function resetDemo(): void {
 
 export function demoLogin(email: string, password: string): SessionUser {
   const a = st().accounts.get(email.trim().toLowerCase());
-  if (!a || a.password !== password) throw new ApiError(401, "INVALID_CREDENTIALS", "E-posta veya şifre hatalı. Demo hesaplarda şifre: KentGoz!2026");
+  const valid = a ? (a.passwordHash && a.salt ? hashPassword(password, a.salt) === a.passwordHash : a.password !== "" && a.password === password) : false;
+  if (!a || !valid) throw new ApiError(401, "INVALID_CREDENTIALS", "E-posta veya şifre hatalı. Demo hesaplarda şifre: KentGoz!2026");
   return a.user;
 }
 
@@ -292,7 +338,9 @@ export function demoRegister(input: { fullName: string; email: string; password:
     throw new ApiError(422, "WEAK_PASSWORD", "Şifre en az 10 karakter olmalı, harf ve rakam içermeli.");
   if (st().accounts.has(email)) throw new ApiError(409, "EMAIL_TAKEN", "Bu e-posta ile kayıtlı bir hesap var.");
   const user: SessionUser = { id: uid(), fullName: input.fullName.trim(), email, role: "CITIZEN", department: null };
-  st().accounts.set(email, { user, password: input.password, teamId: null, reports: [], notifications: [] });
+  const salt = uid();
+  st().accounts.set(email, { user, password: "", passwordHash: hashPassword(input.password, salt), salt, teamId: null, reports: [], notifications: [] });
+  persistAccounts();
   return user;
 }
 
