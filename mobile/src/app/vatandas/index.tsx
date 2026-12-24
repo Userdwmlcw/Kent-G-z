@@ -1,12 +1,14 @@
 import * as Location from "expo-location";
+import { Circle, CircleCheck, GitMerge, LocateFixed, Plus, Send, Sparkles } from "lucide-react-native";
+import { GroupGlyph, IconBox } from "@/components/icons";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { Alert, Pressable, View } from "react-native";
 import { CityMap, pickMarker, type CityMapHandle } from "@/components/map";
 import { appendPhoto, PhotoPicker, type Photo } from "@/components/photos";
-import { Button, Card, ErrorBox, Field, Muted, Pill, Row, Screen, Segmented, T, Title } from "@/components/ui";
+import { Button, Card, ErrorBox, Field, Muted, Pill, Row, Screen, Segmented, Step, T, Title } from "@/components/ui";
 import { errorMessage } from "@/lib/api";
 import { useCategories, useCreateReport, useTriage } from "@/lib/queries";
-import { GROUP_EMOJI, GROUP_LABEL, MOBILITY_LABEL } from "@/lib/style";
+import { GROUP_LABEL, MOBILITY_LABEL } from "@/lib/style";
 import { useTheme } from "@/lib/theme";
 import type { CategoryGroup, CreateReportResult, MobilityImpact } from "@/lib/types";
 
@@ -116,26 +118,26 @@ export default function ReportScreen() {
     return (
       <Screen>
         <Card style={{ alignItems: "center", gap: 10, paddingVertical: 24 }}>
-          <T size={44}>{merged ? "🤝" : "✅"}</T>
-          <T size={18} weight="800">{merged ? "Bildiriminiz mevcut kayda eklendi" : "Bildiriminiz alındı"}</T>
+          <IconBox icon={merged ? GitMerge : CircleCheck} color={merged ? c.accent : c.resolved} size={64} />
+          <T size={18} weight="700">{merged ? "Bildiriminiz mevcut kayda eklendi" : "Bildiriminiz alındı"}</T>
           <Muted size={13}>Takip kodu</Muted>
-          <T size={24} weight="800" color={c.accent}>{result.issue.trackingCode}</T>
+          <T size={24} weight="700" color={c.accent} style={{ letterSpacing: 1 }}>{result.issue.trackingCode}</T>
           {merged && result.merge ? <Muted>Aynı sorun {Math.round(result.merge.distanceM)} m yakında zaten bildirilmiş; toplam {result.issue.reportCount} bildirim.</Muted> : null}
           {result.recurrence ? <Pill label={`Tekrarlayan sorun · önceki ${result.recurrence.previousTrackingCode}`} color={c.recurring} /> : null}
           {result.nearbyFieldStaffNotified > 0 ? <Muted>Yakındaki {result.nearbyFieldStaffNotified} saha personeline anında iletildi.</Muted> : null}
         </Card>
-        <Button title="Yeni bildirim" onPress={reset} />
+        <Button title="Yeni bildirim" icon={Plus} onPress={reset} />
       </Screen>
     );
   }
 
   return (
     <Screen>
-      <Title sub="Konum, kategori ve fotoğrafla birkaç saniyede bildirin">Sorun bildir</Title>
+      <Title eyebrow="Vatandaş" sub="Konum, kategori ve fotoğrafla birkaç saniyede bildirin">Sorun bildir</Title>
 
       <Card>
-        <T weight="700" color={point ? c.resolved : undefined}>1 · Konum{point ? " ✓" : ""}</T>
-        <View style={{ height: 220, borderRadius: 12, overflow: "hidden" }}>
+        <Step n={1} title="Konum" done={!!point} />
+        <View style={{ height: 220, borderRadius: 10, overflow: "hidden", borderWidth: 1, borderColor: c.border }}>
           <CityMap
             ref={mapRef}
             showUser
@@ -144,25 +146,27 @@ export default function ReportScreen() {
             onMarkerDrag={(_id, latitude, longitude) => setPoint({ latitude, longitude })}
           />
         </View>
-        <Button title="📍 Konumumu kullan" variant="secondary" loading={locating} onPress={() => void locate()} />
+        <Button title="Konumumu kullan" icon={LocateFixed} variant="secondary" loading={locating} onPress={() => void locate()} />
         <Muted>{point ? `${point.latitude.toFixed(5)}, ${point.longitude.toFixed(5)}${point.accuracy ? ` · ±${Math.round(point.accuracy)} m` : " · haritadan seçildi"}` : "Haritaya dokunun veya GPS kullanın. İşareti sürükleyerek düzeltebilirsiniz."}</Muted>
       </Card>
 
       <Card>
-        <T weight="700" color={categoryId ? c.resolved : undefined}>2 · Ne tür bir sorun?{categoryId ? " ✓" : ""}</T>
+        <Step n={2} title="Sorun türü" done={!!categoryId} />
         <Row>
           {groups.map((g) => (
-            <Pressable key={g} onPress={() => { setGroup(g); setCategoryId(null); }} style={{ paddingVertical: 10, paddingHorizontal: 12, borderRadius: 12, borderWidth: 1.5, borderColor: group === g ? c.accent : c.border, backgroundColor: group === g ? c.accentSoft : c.surface2 }}>
-              <T weight="600">{GROUP_EMOJI[g]} {GROUP_LABEL[g]}</T>
+            <Pressable key={g} onPress={() => { setGroup(g); setCategoryId(null); }} style={{ flexDirection: "row", alignItems: "center", gap: 8, paddingVertical: 10, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1.5, borderColor: group === g ? c.accent : c.border, backgroundColor: group === g ? c.accentSoft : c.surface2 }}>
+              <GroupGlyph group={g} color={group === g ? c.accent : c.fg2} />
+              <T weight="600" color={group === g ? c.accent : c.fg}>{GROUP_LABEL[g]}</T>
             </Pressable>
           ))}
         </Row>
         {group ? (
           <View style={{ gap: 6 }}>
-            {!categoryId ? <T size={13} weight="600" color={c.high}>↓ Şimdi aşağıdan sorunu seçin</T> : null}
+            {!categoryId ? <T size={13} weight="600" color={c.high}>Aşağıdan sorunun alt başlığını seçin</T> : null}
             {visible.filter((x) => x.group === group).map((x) => (
-              <Pressable key={x.id} onPress={() => setCategoryId(x.id)} style={{ padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: categoryId === x.id ? c.accent : c.border }}>
-                <T weight={categoryId === x.id ? "700" : "500"}>{x.nameTr}</T>
+              <Pressable key={x.id} onPress={() => setCategoryId(x.id)} style={{ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 10, borderWidth: 1.5, borderColor: categoryId === x.id ? c.accent : c.border, backgroundColor: categoryId === x.id ? c.accentSoft : undefined }}>
+                {categoryId === x.id ? <CircleCheck size={18} color={c.accent} /> : <Circle size={18} color={c.border} />}
+                <T weight={categoryId === x.id ? "700" : "500"} style={{ flex: 1 }}>{x.nameTr}</T>
               </Pressable>
             ))}
           </View>
@@ -171,12 +175,12 @@ export default function ReportScreen() {
 
       {category ? (
         <Card>
-          <T weight="700">3 · Ayrıntılar</T>
+          <Step n={3} title="Ayrıntılar" />
           <Field label="Açıklama" value={description} onChangeText={setDescription} multiline numberOfLines={4} style={{ minHeight: 96, textAlignVertical: "top" }} placeholder="Örn. Okul önündeki çukur derin, dün bir çocuk düştü" maxLength={2000} />
           {triage.data ? (
-            <View style={{ gap: 6, padding: 10, borderRadius: 12, backgroundColor: c.surface2 }}>
+            <View style={{ gap: 6, padding: 12, borderRadius: 10, backgroundColor: c.surface2, borderWidth: 1, borderColor: c.border, borderLeftWidth: 4, borderLeftColor: LEVEL_COLOR[triage.data.urgency.level] }}>
               <Row>
-                <T weight="700">✦ Akıllı ön değerlendirme</T>
+                <Row gap={6}><Sparkles size={16} color={c.accent} /><T weight="700">Akıllı ön değerlendirme</T></Row>
                 <Pill label={`${triage.data.urgency.score}/10 · ${LEVEL_LABEL[triage.data.urgency.level]}`} color={LEVEL_COLOR[triage.data.urgency.level]} solid />
               </Row>
               <Row gap={6}>
@@ -184,7 +188,7 @@ export default function ReportScreen() {
               </Row>
               {triage.data.suggestedCategory ? (
                 <Pressable onPress={() => { const s = triage.data?.suggestedCategory; if (s) { setCategoryId(s.id); setGroup(visible.find((x) => x.id === s.id)?.group ?? group); } }}>
-                  <T color={c.accent} weight="600">Önerilen kategori: {triage.data.suggestedCategory.nameTr} → değiştir</T>
+                  <T color={c.accent} weight="600">Önerilen kategori: {triage.data.suggestedCategory.nameTr} (değiştirmek için dokunun)</T>
                 </Pressable>
               ) : null}
               {triage.data.duplicates.filter((d) => d.likely).slice(0, 2).map((d) => (
@@ -199,7 +203,7 @@ export default function ReportScreen() {
               <Muted>Ulaşıma etkisi</Muted>
               <Row gap={6}>
                 {(Object.keys(MOBILITY_LABEL) as MobilityImpact[]).map((m) => (
-                  <Pressable key={m} onPress={() => setMobility(mobility === m ? null : m)} style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1.5, borderColor: mobility === m ? c.high : c.border }}>
+                  <Pressable key={m} onPress={() => setMobility(mobility === m ? null : m)} style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 8, borderWidth: 1.5, borderColor: mobility === m ? c.high : c.border, backgroundColor: mobility === m ? `${c.high}14` : undefined }}>
                     <T size={13}>{MOBILITY_LABEL[m]}</T>
                   </Pressable>
                 ))}
@@ -217,7 +221,7 @@ export default function ReportScreen() {
           {missing.map((m) => <Muted key={m}>• {m}</Muted>)}
         </View>
       ) : null}
-      <Button title="Bildirimi gönder" onPress={submit} loading={create.isPending} variant={missing.length ? "secondary" : "primary"} />
+      <Button title="Bildirimi gönder" icon={Send} onPress={submit} loading={create.isPending} variant={missing.length ? "secondary" : "primary"} />
       <Muted>Acil durumlarda (yangın, yaralanmalı kaza) lütfen 112’yi arayın.</Muted>
     </Screen>
   );

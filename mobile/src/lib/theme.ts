@@ -1,40 +1,50 @@
 import { useColorScheme } from "react-native";
 
+/**
+ * Kurumsal tema: lacivert marka rengi, nötr gri yüzeyler, anlamlı durum renkleri.
+ * Durum renkleri (kritik/yüksek/çözüldü/tekrarlayan) harita sembolojisiyle aynı anlamı taşır.
+ */
 const light = {
-  bg: "#f1f5f9",
-  surface: "#ffffff",
-  surface2: "#f8fafc",
-  surface3: "#e2e8f0",
-  border: "#e2e8f0",
-  fg: "#0f172a",
+  bg: "#F3F5F9",
+  surface: "#FFFFFF",
+  surface2: "#F7F9FC",
+  surface3: "#E8EDF4",
+  border: "#DCE2EB",
+  fg: "#0F1B2D",
   fg2: "#334155",
-  muted: "#64748b",
-  accent: "#2563eb",
-  accentSoft: "#dbeafe",
-  critical: "#dc2626",
-  high: "#ea580c",
-  normal: "#2563eb",
-  resolved: "#16a34a",
-  recurring: "#9333ea",
-  warning: "#d97706",
+  muted: "#66748A",
+  accent: "#1F4FD1",
+  accentSoft: "#E4EBFC",
+  brand: "#0B2A5B",
+  brand2: "#123B7A",
+  brandFg: "#FFFFFF",
+  critical: "#C62828",
+  high: "#D9600B",
+  normal: "#1F4FD1",
+  resolved: "#13803D",
+  recurring: "#7A2DC7",
+  warning: "#B45309",
 };
 const dark: typeof light = {
-  bg: "#020617",
-  surface: "#0f172a",
-  surface2: "#111c33",
-  surface3: "#1e293b",
-  border: "#1e293b",
-  fg: "#f1f5f9",
-  fg2: "#cbd5e1",
-  muted: "#94a3b8",
-  accent: "#3b82f6",
-  accentSoft: "#1e3a8a",
-  critical: "#ef4444",
-  high: "#f97316",
-  normal: "#3b82f6",
-  resolved: "#22c55e",
-  recurring: "#a855f7",
-  warning: "#f59e0b",
+  bg: "#0A1120",
+  surface: "#111B2E",
+  surface2: "#0E1728",
+  surface3: "#1B2740",
+  border: "#24324D",
+  fg: "#E8EDF5",
+  fg2: "#C3CCDA",
+  muted: "#8E9BB2",
+  accent: "#5A86F2",
+  accentSoft: "#1A2B52",
+  brand: "#0B2A5B",
+  brand2: "#123B7A",
+  brandFg: "#FFFFFF",
+  critical: "#EF5350",
+  high: "#F27C2C",
+  normal: "#5A86F2",
+  resolved: "#2FAE5F",
+  recurring: "#A66CF0",
+  warning: "#E0A23B",
 };
 export type Palette = typeof light;
 
@@ -42,6 +52,9 @@ export function useTheme(): { c: Palette; dark: boolean } {
   const scheme = useColorScheme();
   return scheme === "dark" ? { c: dark, dark: true } : { c: light, dark: false };
 }
+
+/** Ölçü sistemi: köşe yuvarlaklığı ve boşluklar */
+export const R = { sm: 6, md: 10, lg: 12 } as const;
 
 /** Erzurum merkezi */
 export const CITY = { latitude: 39.9055, longitude: 41.2715, latitudeDelta: 0.09, longitudeDelta: 0.09 };

@@ -25,7 +25,7 @@ export default function Issues() {
   const open = (q.data?.items ?? []).filter((i) => i.urgency !== "RESOLVED");
   return (
     <Screen onRefresh={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
-      <Title sub="Canlı bildirim akışı · Erzurum">Komuta merkezi</Title>
+      <Title eyebrow="Merkez" sub="Canlı bildirim akışı · Erzurum">Komuta merkezi</Title>
       <Row>
         <Stat label="Açık iş" value={open.length} />
         <Stat label="Kritik" value={open.filter((i) => i.urgency === "CRITICAL").length} color={c.critical} />

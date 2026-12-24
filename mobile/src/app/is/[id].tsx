@@ -1,3 +1,4 @@
+import { Sparkles } from "lucide-react-native";
 import { useLocalSearchParams } from "expo-router";
 import { Alert, View } from "react-native";
 import { Coordinates } from "@/components/coordinates";
@@ -56,7 +57,7 @@ export default function IssueDetailScreen() {
 
       {ai > 0 ? (
         <Card>
-          <T weight="700">✦ Akıllı değerlendirme · {ai}/10</T>
+          <Row gap={6}><Sparkles size={16} color={c.accent} /><T weight="700">Akıllı değerlendirme · {ai}/10</T></Row>
           <Row gap={6}>{signals.map((s) => <Pill key={s.label} label={`+${s.points} ${s.label}`} color={c.high} />)}</Row>
         </Card>
       ) : null}

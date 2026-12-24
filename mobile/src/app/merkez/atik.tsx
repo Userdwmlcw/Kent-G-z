@@ -1,3 +1,4 @@
+import { Lightbulb, Send, Truck } from "lucide-react-native";
 import { useMemo, useState } from "react";
 import { Alert, RefreshControl, View } from "react-native";
 import { CityMap, containerMarker } from "@/components/map";
@@ -24,7 +25,7 @@ export default function Waste() {
 
   return (
     <Screen onRefresh={<RefreshControl refreshing={containers.isRefetching} onRefresh={() => { void containers.refetch(); void overview.refetch(); }} />}>
-      <Title sub="Sensörler doluluğu anlık bildirir; dolunca veya taşmadan önce ekip otomatik gider">Akıllı atık</Title>
+      <Title eyebrow="Merkez" sub="Sensörler doluluğu anlık bildirir; dolunca veya taşmadan önce ekip otomatik gider">Akıllı atık</Title>
       {k ? (
         <Row>
           <Stat label="Dolu" value={k.full} color={c.critical} />
@@ -51,10 +52,11 @@ export default function Waste() {
             {sel.batteryPercent !== null ? ` · pil %${sel.batteryPercent}` : ""}
           </Muted>
           {sel.activeIssue ? (
-            <Muted>🚛 Görevde: {sel.activeIssue.assignedTeam?.name ?? "atama bekliyor"} ({sel.activeIssue.trackingCode})</Muted>
+            <Row gap={6}><Truck size={16} color={c.accent} /><Muted>Görevde: {sel.activeIssue.assignedTeam?.name ?? "atama bekliyor"} ({sel.activeIssue.trackingCode})</Muted></Row>
           ) : canAct ? (
             <Button
               title="Şimdi ekip gönder"
+              icon={Send}
               loading={dispatch.isPending}
               onPress={() => dispatch.mutate(sel.id, { onSuccess: (r) => Alert.alert("Toplama görevi açıldı", `${r.report.issue.trackingCode} · ${r.assignment?.issue.assignedTeam?.name ?? "ekip ataması bekleniyor"}`) })}
             />
@@ -83,7 +85,7 @@ export default function Waste() {
                 <T weight="700" style={{ flex: 1 }}>{h.label}</T>
               </Row>
               <Muted>{h.neighbourhood ?? "—"} · {h.litterReports} kirlilik bildirimi</Muted>
-              <T size={13}>💡 {h.recommendation}</T>
+              <Row gap={6} style={{ flexWrap: "nowrap", alignItems: "flex-start" }}><Lightbulb size={15} color={c.warning} /><T size={13} style={{ flex: 1 }}>{h.recommendation}</T></Row>
             </Card>
           ))}
     </Screen>

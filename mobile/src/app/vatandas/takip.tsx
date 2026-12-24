@@ -13,7 +13,7 @@ export default function TrackScreen() {
   const q = useTrack(code);
   return (
     <Screen>
-      <Title sub="Takip koduyla bildirimin durumunu görün (giriş gerekmez)">Takip et</Title>
+      <Title eyebrow="Vatandaş" sub="Takip koduyla bildirimin durumunu görün (giriş gerekmez)">Takip et</Title>
       <Card>
         <Field label="Takip kodu" value={input} onChangeText={(v) => setInput(v.toUpperCase())} autoCapitalize="characters" placeholder="KG-26-7QF3KM2A" />
         <Button title="Sorgula" onPress={() => setCode(input.trim())} loading={q.isFetching} disabled={input.trim().length < 13} />

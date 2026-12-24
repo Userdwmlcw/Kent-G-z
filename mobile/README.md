@@ -152,5 +152,6 @@ npx eas-cli@latest build --platform android --profile preview
 | `npm run export:android` | JS paketini derleyip doğrular |
 | `npm run build:apk` | Yerel release APK |
 | `npm run embed:leaflet` | Leaflet'i uygulamaya yeniden gömer (sürüm değişince) |
+| `npm run embed:icons` | Harita işaretlerinin ikonlarını (lucide SVG) yeniden gömer |
 
 Demo verisini güncellemek için backend çalışırken `backend/scripts/export_mobile_demo.py` çalıştırın. Betik, veriyi `src/lib/demo/fixture.json` dosyasına yeniden yazar.

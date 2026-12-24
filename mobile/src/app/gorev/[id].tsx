@@ -1,3 +1,4 @@
+import { Check, CircleCheck, Play } from "lucide-react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
 import { Alert, Pressable } from "react-native";
@@ -29,7 +30,7 @@ export default function TaskDetail() {
   const noteLen = note.trim().length;
   const missing = [
     noteLen < 10 ? `Çözüm notu en az 10 karakter olmalı (şu an ${noteLen}).` : null,
-    after.length === 0 ? "Onarım sonrası fotoğraf ekleyin (📷 Fotoğraf çek veya 🖼️ Galeri)." : null,
+    after.length === 0 ? "Onarım sonrası fotoğraf ekleyin (Fotoğraf çek veya Galeri)." : null,
     winter && actions.length === 0 ? "Yapılan müdahaleyi seçin (ör. Tuzlama)." : null,
   ].filter((x): x is string => x !== null);
 
@@ -73,7 +74,7 @@ export default function TaskDetail() {
       <Coordinates geo={t.geo} />
 
       {t.status === "ASSIGNED" || t.status === "ON_HOLD" ? (
-        <Button title="▶ İşe başla" onPress={() => start.mutate({ id: t.id, version: t.version })} loading={start.isPending} />
+        <Button title="İşe başla" icon={Play} onPress={() => start.mutate({ id: t.id, version: t.version })} loading={start.isPending} />
       ) : null}
       {start.error ? <ErrorBox message={errorMessage(start.error)} /> : null}
 
@@ -87,21 +88,21 @@ export default function TaskDetail() {
                 const on = actions.includes(a);
                 return (
                   <Pressable key={a} onPress={() => setActions(on ? actions.filter((x) => x !== a) : [...actions, a])} style={{ paddingVertical: 8, paddingHorizontal: 10, borderRadius: 10, borderWidth: 1.5, borderColor: on ? c.resolved : c.border, backgroundColor: on ? `${c.resolved}22` : undefined }}>
-                    <T size={13}>{on ? "✓ " : ""}{ACTION_LABEL[a]}</T>
+                    <Row gap={4}>{on ? <Check size={14} color={c.resolved} strokeWidth={3} /> : null}<T size={13}>{ACTION_LABEL[a]}</T></Row>
                   </Pressable>
                 );
               })}
             </Row>
           </>
         ) : null}
-        <Field label={noteLen >= 10 ? "Çözüm notu ✓" : `Çözüm notu (en az 10 karakter · ${noteLen}/10)`} value={note} onChangeText={setNote} multiline style={{ minHeight: 80, textAlignVertical: "top" }} placeholder="Örn. Çukur kesilerek sıcak asfaltla yamandı." />
+        <Field label={noteLen >= 10 ? "Çözüm notu (tamam)" : `Çözüm notu (en az 10 karakter · ${noteLen}/10)`} value={note} onChangeText={setNote} multiline style={{ minHeight: 80, textAlignVertical: "top" }} placeholder="Örn. Çukur kesilerek sıcak asfaltla yamandı." />
         <Muted>Onarım sonrası fotoğraf (zorunlu)</Muted>
         <PhotoPicker photos={after} onChange={setAfter} max={3} />
         <Muted>Öncesi fotoğraf (isteğe bağlı)</Muted>
         <PhotoPicker photos={before} onChange={setBefore} max={2} />
         {resolve.error ? <ErrorBox message={errorMessage(resolve.error)} /> : null}
         {missing.map((m) => <Muted key={m}>• {m}</Muted>)}
-        <Button title="✓ İşi kapat" variant={missing.length ? "secondary" : "success"} onPress={doResolve} loading={resolve.isPending} />
+        <Button title="İşi kapat" icon={CircleCheck} variant={missing.length ? "secondary" : "success"} onPress={doResolve} loading={resolve.isPending} />
       </Card>
     </Screen>
   );

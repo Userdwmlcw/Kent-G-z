@@ -17,12 +17,12 @@ export function RoleTabs({ roles, tabs }: { roles: UserRole[]; tabs: { name: str
         headerShown: false,
         tabBarActiveTintColor: c.accent,
         tabBarInactiveTintColor: c.muted,
-        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border },
-        tabBarLabelStyle: { fontSize: 11, fontWeight: "600" },
+        tabBarStyle: { backgroundColor: c.surface, borderTopColor: c.border, borderTopWidth: 1, elevation: 8, shadowColor: "#0B2A5B", shadowOpacity: 0.08, shadowRadius: 8, shadowOffset: { width: 0, height: -2 } },
+        tabBarLabelStyle: { fontSize: 11, fontWeight: "600", letterSpacing: 0.2 },
       }}
     >
       {tabs.map((t) => (
-        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title, tabBarIcon: ({ color, size }) => <t.icon color={color} size={size} /> }} />
+        <Tabs.Screen key={t.name} name={t.name} options={{ title: t.title, tabBarIcon: ({ color, size, focused }) => <t.icon color={color} size={size - 2} strokeWidth={focused ? 2.4 : 1.9} /> }} />
       ))}
     </Tabs>
   );

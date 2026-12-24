@@ -19,9 +19,6 @@ export const STATUS_LABEL: Record<IssueStatus, string> = {
 export const GROUP_LABEL: Record<CategoryGroup, string> = {
   INFRASTRUCTURE: "Su / Altyapı", WASTE: "Atık / Temizlik", ROAD: "Karayolu", LIGHTING: "Aydınlatma", PARKS: "Park", WEATHER: "Kar / Buz / Hava", OTHER: "Diğer",
 };
-export const GROUP_EMOJI: Record<CategoryGroup, string> = {
-  INFRASTRUCTURE: "💧", WASTE: "🗑️", ROAD: "🚧", LIGHTING: "💡", PARKS: "🌳", WEATHER: "❄️", OTHER: "📍",
-};
 export const CHANNEL_LABEL: Record<ReportChannel, string> = {
   WEB: "Vatandaş", PWA: "Vatandaş (mobil)", OPERATOR_PHONE: "Telefon", CAMERA: "Kamera", STAFF_OBSERVATION: "Merkez gözlemi", IOT_SENSOR: "Sensör", DRONE: "Drone",
 };

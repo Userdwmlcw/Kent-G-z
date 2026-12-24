@@ -1,3 +1,4 @@
+import { Map as MapIcon, Navigation } from "lucide-react-native";
 import { Linking, Platform } from "react-native";
 import type { GeoReference } from "@/lib/types";
 import { Button, Card, Muted, Row, T } from "./ui";
@@ -14,8 +15,8 @@ export function Coordinates({ geo }: { geo: GeoReference }) {
       <T weight="700" style={{ fontVariant: ["tabular-nums"] }}>{geo.decimal}</T>
       <Muted>{geo.dms}</Muted>
       <Row>
-        <Button title="🧭 Yol tarifi" onPress={navigate} style={{ flex: 1 }} />
-        <Button title="Haritada aç" variant="secondary" onPress={() => void Linking.openURL(geo.googleMapsUrl)} style={{ flex: 1 }} />
+        <Button title="Yol tarifi" icon={Navigation} onPress={navigate} style={{ flex: 1 }} />
+        <Button title="Haritada aç" icon={MapIcon} variant="secondary" onPress={() => void Linking.openURL(geo.googleMapsUrl)} style={{ flex: 1 }} />
       </Row>
     </Card>
   );

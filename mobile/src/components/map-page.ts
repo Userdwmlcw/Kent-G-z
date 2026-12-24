@@ -1,6 +1,7 @@
-import { CONTAINER_COLOR, GROUP_EMOJI, LIFECYCLE, URGENCY } from "@/lib/style";
+import { CONTAINER_COLOR, LIFECYCLE, URGENCY } from "@/lib/style";
 import type { CategoryGroup, ContainerState, IssueLifecycle, IssueUrgency } from "@/lib/types";
 import { LEAFLET_CSS, LEAFLET_JS } from "./leaflet-assets";
+import { MARKER_ICON_BODY } from "./marker-icons";
 
 
 export interface MapMarker {
@@ -70,7 +71,9 @@ export function issueMarker(i: { id: string; latitude: number; longitude: number
   const fill = LIFECYCLE[i.lifecycle].color;
   const ring = i.urgency === "CRITICAL" || i.urgency === "HIGH" ? URGENCY[i.urgency].color : "#ffffff";
   const s = i.urgency === "CRITICAL" ? 34 : 30;
-  const glyph = i.lifecycle === "RECURRING" ? "↻" : i.lifecycle === "RESOLVED" ? "✓" : GROUP_EMOJI[i.group];
+  const body = MARKER_ICON_BODY[i.lifecycle === "RECURRING" ? "RECURRING" : i.lifecycle === "RESOLVED" ? "RESOLVED" : i.group];
+  const px = Math.round(s * 0.52);
+  const glyph = `<svg width="${px}" height="${px}" viewBox="0 0 24 24" fill="none" stroke="#fff" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round">${body}</svg>`;
   const tip = ring === "#ffffff" ? fill : ring;
   const html =
     `<div style="display:flex;flex-direction:column;align-items:center">` +

@@ -1,3 +1,4 @@
+import { LocateFixed } from "lucide-react-native";
 import * as Location from "expo-location";
 import { forwardRef, type ComponentType, type Ref, useCallback, useEffect, useImperativeHandle, useMemo, useRef, useState } from "react";
 import { Pressable, Text, View, type StyleProp, type ViewStyle } from "react-native";
@@ -117,7 +118,7 @@ export const CityMap = forwardRef<CityMapHandle, Props>(function CityMap({ marke
           onPress={() => run(`window.__fly(${me.latitude},${me.longitude},16)`)}
           style={{ position: "absolute", right: 10, bottom: 10, width: 42, height: 42, borderRadius: 21, backgroundColor: "#fff", alignItems: "center", justifyContent: "center", elevation: 4, shadowColor: "#000", shadowOpacity: 0.25, shadowRadius: 3 }}
         >
-          <Text style={{ fontSize: 18 }}>◎</Text>
+          <LocateFixed size={20} color="#1F4FD1" />
         </Pressable>
       ) : null}
     </View>

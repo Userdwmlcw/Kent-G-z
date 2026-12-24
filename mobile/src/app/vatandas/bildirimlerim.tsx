@@ -10,7 +10,7 @@ export default function MyReports() {
   const q = useMyReports();
   return (
     <Screen onRefresh={<RefreshControl refreshing={q.isRefetching} onRefresh={() => void q.refetch()} />}>
-      <Title sub="Gönderdiğiniz bildirimler ve son durumları">Bildirimlerim</Title>
+      <Title eyebrow="Vatandaş" sub="Gönderdiğiniz bildirimler ve son durumları">Bildirimlerim</Title>
       {q.isLoading ? <Loading /> : null}
       {q.error ? <ErrorBox message={errorMessage(q.error)} onRetry={() => void q.refetch()} /> : null}
       {q.data && q.data.length === 0 ? <Empty title="Henüz bildiriminiz yok" text="Bildir sekmesinden ilk bildiriminizi yapın." /> : null}

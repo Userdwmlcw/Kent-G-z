@@ -1,3 +1,4 @@
+import { Camera, Images } from "lucide-react-native";
 import * as ImagePicker from "expo-image-picker";
 import { useEffect, useState } from "react";
 import { Alert, Image, Pressable, View } from "react-native";
@@ -48,8 +49,8 @@ export function PhotoPicker({ photos, onChange, max = 3 }: { photos: Photo[]; on
       </Row>
       {photos.length < max ? (
         <Row>
-          <Button title="📷 Fotoğraf çek" variant="secondary" onPress={() => void add("camera")} style={{ flex: 1 }} />
-          <Button title="🖼️ Galeri" variant="secondary" onPress={() => void add("library")} style={{ flex: 1 }} />
+          <Button title="Fotoğraf çek" icon={Camera} variant="secondary" onPress={() => void add("camera")} style={{ flex: 1 }} />
+          <Button title="Galeri" icon={Images} variant="secondary" onPress={() => void add("library")} style={{ flex: 1 }} />
         </Row>
       ) : null}
       {photos.length > 0 ? <Muted>Kaldırmak için fotoğrafa uzun basın.</Muted> : null}

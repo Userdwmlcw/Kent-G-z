@@ -22,8 +22,10 @@ export default function RootLayout() {
           screenOptions={{
             headerShown: false,
             contentStyle: { backgroundColor: c.bg },
-            headerStyle: { backgroundColor: c.surface },
-            headerTintColor: c.fg,
+            headerStyle: { backgroundColor: c.brand },
+            headerTintColor: c.brandFg,
+            headerTitleStyle: { fontWeight: "600", fontSize: 17 },
+            headerShadowVisible: false,
             headerBackTitle: "Geri",
           }}
         >

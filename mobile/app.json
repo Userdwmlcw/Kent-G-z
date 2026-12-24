@@ -2,8 +2,8 @@
   "expo": {
     "name": "KentGöz",
     "slug": "kentgoz",
-    "version": "2.3.1",
-    "orientation": "portrait",
+    "version": "2.4.0",
+    "orientation": "default",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "automatic",
     "ios": {

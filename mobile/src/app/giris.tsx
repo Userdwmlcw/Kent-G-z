@@ -1,20 +1,22 @@
 import { router } from "expo-router";
+import { CircleCheck, CircleX, LogIn, MonitorSmartphone, Server, ShieldCheck, UserPlus } from "lucide-react-native";
 import { useState } from "react";
-import { KeyboardAvoidingView, Platform, Pressable, View } from "react-native";
-import { Button, Card, ErrorBox, Field, Muted, Row, Screen, Segmented, T, Title } from "@/components/ui";
+import { ActivityIndicator, Image, KeyboardAvoidingView, Platform, Text, View } from "react-native";
+import { FIELD_ICON, IconBox, ROLE_ICON } from "@/components/icons";
+import { Button, Card, ErrorBox, Field, ListItem, Muted, Row, Screen, SectionLabel, Segmented, T } from "@/components/ui";
 import { errorMessage, login, ping, register } from "@/lib/api";
-import { DEMO_PASSWORD, FIELD_ACCOUNTS } from "@/lib/demo-accounts";
 import { getMode, getServer, setMode, setServer, type Mode } from "@/lib/config";
+import { DEMO_PASSWORD, FIELD_ACCOUNTS } from "@/lib/demo-accounts";
 import { getSession, homeForRole } from "@/lib/session";
-import { useTheme } from "@/lib/theme";
+import { R, useTheme } from "@/lib/theme";
 
-const DEMO = [
-  { email: "vatandas1@kentgoz.test", label: "Vatandaş", emoji: "📣" },
-  { email: "operator@kentgoz.test", label: "Merkez operatörü", emoji: "🗺️" },
-  { email: "analist@kentgoz.test", label: "Analist", emoji: "📊" },
+const ROLES = [
+  { email: "vatandas1@kentgoz.test", label: "Vatandaş", desc: "Sorun bildirme ve takip", icon: ROLE_ICON.citizen },
+  { email: "operator@kentgoz.test", label: "Merkez operatörü", desc: "İş yönetimi, ekip atama, atık ve drone", icon: ROLE_ICON.operator },
+  { email: "analist@kentgoz.test", label: "Analist", desc: "Salt okunur izleme", icon: ROLE_ICON.analyst },
 ];
-
 const UNITS = [...new Set(FIELD_ACCOUNTS.map((f) => f.unit))];
+const VERSION = "2.4.0";
 
 export default function Login() {
   const { c } = useTheme();
@@ -25,7 +27,7 @@ export default function Login() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const check = async () => {
@@ -35,110 +37,111 @@ export default function Login() {
     setStatus((await ping()) ? "ok" : "fail");
   };
 
-  const submit = async (e = email, p = password) => {
-    setBusy(true);
+  const submit = async (e = email, p = password, asRegister = form === "register") => {
+    setBusy(e);
     setError(null);
     try {
       await setMode(mode);
       if (mode === "server") await setServer(server);
-      if (form === "register") await register({ fullName, email: e.trim(), password: p });
+      if (asRegister) await register({ fullName, email: e.trim(), password: p });
       else await login(e.trim(), p);
       const s = getSession();
       if (s) router.replace(homeForRole(s.user.role));
     } catch (err) {
       setError(errorMessage(err));
     } finally {
-      setBusy(false);
+      setBusy(null);
     }
   };
+  const quick = (address: string) => void submit(address, DEMO_PASSWORD, false);
+  const spinner = (address: string) => (busy === address ? <ActivityIndicator color={c.accent} /> : undefined);
 
   return (
-    <KeyboardAvoidingView style={{ flex: 1 }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: c.bg }} behavior={Platform.OS === "ios" ? "padding" : undefined}>
       <Screen>
-        <View style={{ alignItems: "center", gap: 6, marginTop: 12 }}>
-          <View style={{ width: 64, height: 64, borderRadius: 18, backgroundColor: c.accent, alignItems: "center", justifyContent: "center" }}>
-            <T size={30}>📍</T>
-          </View>
-          <Title sub="Akıllı kent sorun bildirim ve yönetim · Erzurum">KentGöz</Title>
+        {/* Marka başlığı */}
+        <View style={{ backgroundColor: c.brand, borderRadius: R.lg, padding: 20, gap: 14, overflow: "hidden" }}>
+          <Row gap={14} style={{ flexWrap: "nowrap" }}>
+            <Image source={require("../../assets/icon.png")} style={{ width: 56, height: 56, borderRadius: 14 }} accessibilityIgnoresInvertColors />
+            <View style={{ flex: 1, gap: 2 }}>
+              <Text style={{ color: c.brandFg, fontSize: 26, fontWeight: "700", letterSpacing: -0.5 }}>KentGöz</Text>
+              <Text style={{ color: "#C9D6F0", fontSize: 13 }}>Akıllı Kent Sorun Bildirim ve Saha Yönetim Platformu</Text>
+            </View>
+          </Row>
+          <View style={{ height: 1, backgroundColor: "#ffffff22" }} />
+          <Row gap={6}>
+            <ShieldCheck size={14} color="#9FB6E3" />
+            <Text style={{ color: "#9FB6E3", fontSize: 12 }}>Erzurum pilot uygulaması · Sürüm {VERSION}</Text>
+          </Row>
         </View>
 
         <Card>
-          <T weight="700">Çalışma modu</T>
+          <SectionLabel>Çalışma modu</SectionLabel>
           <Segmented
             value={mode}
             onChange={(m) => { setModeState(m); void setMode(m); setError(null); }}
-            options={[{ value: "demo", label: "📱 Çevrimdışı demo" }, { value: "server", label: "🖥️ Sunucuya bağlan" }]}
+            options={[{ value: "demo", label: "Çevrimdışı demo", icon: MonitorSmartphone }, { value: "server", label: "Sunucuya bağlan", icon: Server }]}
           />
           {mode === "demo" ? (
-            <Muted>Kurulum gerekmez. Uygulama Erzurum pilot verisiyle telefonun içinde çalışır: bildirim, kümeleme, akıllı değerlendirme, ekip önerisi, saha kapatma, atık sensörleri ve drone onayı. Harita için internet gerekir.</Muted>
+            <Muted>Kurulum gerekmez: uygulama Erzurum pilot verisiyle cihaz üzerinde çalışır. Harita altlığı için internet bağlantısı gerekir.</Muted>
           ) : (
-            <Muted>Bilgisayarınızda çalışan KentGöz API adresi. Telefon ile bilgisayar aynı Wi-Fi ağında olmalı.</Muted>
+            <>
+              <Muted>KentGöz API sunucusunun adresi. Telefon ile sunucu aynı ağda olmalıdır.</Muted>
+              <Field label="Sunucu adresi" value={server} onChangeText={(v) => { setServerInput(v); setStatus("idle"); }} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.42:8000" />
+              <Row>
+                <Button title="Bağlantıyı test et" variant="secondary" onPress={() => void check()} loading={status === "checking"} style={{ flex: 1 }} />
+                {status === "ok" ? <Row gap={4}><CircleCheck size={18} color={c.resolved} /><T color={c.resolved} weight="600">Bağlandı</T></Row> : null}
+                {status === "fail" ? <Row gap={4}><CircleX size={18} color={c.critical} /><T color={c.critical} weight="600">Ulaşılamadı</T></Row> : null}
+              </Row>
+            </>
           )}
         </Card>
 
-        {mode === "server" ? (
         <Card>
-          <Field label="Adres" value={server} onChangeText={(v) => { setServerInput(v); setStatus("idle"); }} autoCapitalize="none" autoCorrect={false} keyboardType="url" placeholder="http://192.168.1.42:8000" />
-          <Row>
-            <Button title="Bağlantıyı dene" variant="secondary" onPress={() => void check()} loading={status === "checking"} style={{ flex: 1 }} />
-            {status === "ok" ? <T color={c.resolved} weight="700">✓ Bağlandı</T> : null}
-            {status === "fail" ? <T color={c.critical} weight="700">✕ Ulaşılamadı</T> : null}
-          </Row>
+          <SectionLabel>Hesabınızla devam edin</SectionLabel>
+          <Segmented
+            value={form}
+            onChange={(f) => { setForm(f); setError(null); }}
+            options={[{ value: "login", label: "Giriş yap", icon: LogIn }, { value: "register", label: "Vatandaş kaydı", icon: UserPlus }]}
+          />
+          {form === "register" ? <Field label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" /> : null}
+          <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" placeholder="ornek@eposta.com" />
+          <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" placeholder="••••••••••" />
+          {form === "register" ? <Muted>Şifre en az 10 karakter olmalı, harf ve rakam içermelidir. Kayıt olarak KVKK aydınlatma metnini kabul etmiş olursunuz.</Muted> : null}
+          <Button
+            title={form === "login" ? "Giriş yap" : "Hesap oluştur"}
+            icon={form === "login" ? LogIn : UserPlus}
+            onPress={() => void submit()}
+            loading={busy === email && !!email}
+            disabled={!email || !password}
+          />
+          {error ? <ErrorBox message={error} /> : null}
         </Card>
-        ) : null}
 
         <Card>
-          <T weight="700">Demo hesaplar</T>
-          <Muted>Tek dokunuşla giriş (şifre: {DEMO_PASSWORD})</Muted>
+          <SectionLabel>Hızlı demo girişi</SectionLabel>
+          <Muted>Tek dokunuşla rol seçin. Demo şifresi: {DEMO_PASSWORD}</Muted>
           <View style={{ gap: 8 }}>
-            {DEMO.map((d) => (
-              <Pressable
-                key={d.email}
-                onPress={() => { setForm("login"); void submit(d.email, DEMO_PASSWORD); }}
-                style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, padding: 12, borderRadius: 12, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.surface3 : c.surface2 })}
-              >
-                <T size={20}>{d.emoji}</T>
-                <View style={{ flex: 1 }}>
-                  <T weight="600">{d.label}</T>
-                  <Muted>{d.email}</Muted>
-                </View>
-              </Pressable>
+            {ROLES.map((r) => (
+              <ListItem key={r.email} title={r.label} subtitle={r.desc} left={<IconBox icon={r.icon} />} right={spinner(r.email)} onPress={() => quick(r.email)} />
             ))}
           </View>
         </Card>
 
         <Card>
-          <T weight="700">🦺 Saha ekipleri</T>
-          <Muted>Her birimin kendi saha ekranı vardır: su arızasını ESKİ, çukuru Fen İşleri, çöpü Temizlik ekibi görür. Birimi seçip girin.</Muted>
+          <SectionLabel>Saha ekipleri</SectionLabel>
+          <Muted>Her iş, sorumlu birimin saha ekibine yönlendirilir: su arızası ESKİ’ye, yol çukuru Fen İşleri’ne, atık Temizlik İşleri’ne düşer.</Muted>
           {UNITS.map((unit) => (
-            <View key={unit} style={{ gap: 6 }}>
-              <T size={12} weight="700" color={c.muted}>{unit.toLocaleUpperCase("tr-TR")}</T>
+            <View key={unit} style={{ gap: 6, marginTop: 4 }}>
+              <T size={12} weight="600" color={c.fg2}>{unit}</T>
               {FIELD_ACCOUNTS.filter((f) => f.unit === unit).map((f) => (
-                <Pressable
-                  key={f.email}
-                  onPress={() => { setForm("login"); void submit(f.email, DEMO_PASSWORD); }}
-                  style={({ pressed }) => ({ flexDirection: "row", alignItems: "center", gap: 10, paddingVertical: 9, paddingHorizontal: 12, borderRadius: 10, borderWidth: 1, borderColor: c.border, backgroundColor: pressed ? c.surface3 : c.surface2 })}
-                >
-                  <T size={18}>{f.emoji}</T>
-                  <View style={{ flex: 1 }}>
-                    <T weight="600">{f.team}</T>
-                    <Muted>{f.email}</Muted>
-                  </View>
-                </Pressable>
+                <ListItem key={f.email} title={f.team} subtitle={f.email} left={<IconBox icon={FIELD_ICON[f.kind]} size={34} color={c.brand2} />} right={spinner(f.email)} onPress={() => quick(f.email)} />
               ))}
             </View>
           ))}
         </Card>
 
-        <Card>
-          <Segmented value={form} onChange={setForm} options={[{ value: "login", label: "Giriş yap" }, { value: "register", label: "Vatandaş kaydı" }]} />
-          {form === "register" ? <Field label="Ad soyad" value={fullName} onChangeText={setFullName} autoComplete="name" /> : null}
-          <Field label="E-posta" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" autoComplete="email" />
-          <Field label="Şifre" value={password} onChangeText={setPassword} secureTextEntry autoComplete="password" />
-          {form === "register" ? <Muted>Şifre en az 10 karakter, harf ve rakam içermeli. Kayıtla KVKK aydınlatma metnini onaylamış olursunuz.</Muted> : null}
-          <Button title={form === "login" ? "Giriş yap" : "Kayıt ol"} onPress={() => void submit()} loading={busy} disabled={!email || !password} />
-        </Card>
-        {error ? <ErrorBox message={error} /> : null}
+        <Text style={{ textAlign: "center", color: c.muted, fontSize: 11, marginTop: 4 }}>KentGöz · Mobil Programlama Dersi Projesi · Atatürk Üniversitesi</Text>
       </Screen>
     </KeyboardAvoidingView>
   );
